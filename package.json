@@ -1,0 +1,14 @@
+{
+  "name": "habit-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HabitMonitor - Beginner-friendly habit tracker built with React Native (Expo) and Node.js/Express",
+  "scripts": {
+    "client": "npm --prefix client start",
+    "client:ios": "npm --prefix client run ios",
+    "client:android": "npm --prefix client run android",
+    "client:web": "npm --prefix client run web",
+    "server": "npm --prefix server start",
+    "server:dev": "npm --prefix server run dev"
+  }
+}
