@@ -1,56 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import { COLORS } from '../constants/theme';
 import Header from '../components/Header';
 import DailyProgress from '../components/DailyProgress';
 import HabitItem from '../components/HabitItem';
 import WeeklyProgress from '../components/WeeklyProgress';
-
-const INITIAL_HABITS = [
-  {
-    id: '1',
-    title: 'Drink Water',
-    target: '2.5 Liters',
-    category: 'Health',
-    icon: '💧',
-    completed: true,
-  },
-  {
-    id: '2',
-    title: 'Morning Exercise',
-    target: '30 Minutes',
-    category: 'Fitness',
-    icon: '🏃',
-    completed: true,
-  },
-  {
-    id: '3',
-    title: 'Read 20 Minutes',
-    target: '1 Chapter',
-    category: 'Mindset',
-    icon: '📖',
-    completed: false,
-  },
-  {
-    id: '4',
-    title: 'Meditate',
-    target: '10 Minutes',
-    category: 'Wellness',
-    icon: '🧘',
-    completed: false,
-  },
-];
+import { loadHabits, saveHabits, DEFAULT_HABITS } from '../utils/habitStorage';
 
 export default function DashboardScreen() {
-  const [habits, setHabits] = useState(INITIAL_HABITS);
+  const [habits, setHabits] = useState(DEFAULT_HABITS);
 
-  // Toggle habit completed status
+  // Load habits from AsyncStorage on initial mount
+  useEffect(() => {
+    let isMounted = true;
+    const fetchStoredHabits = async () => {
+      const data = await loadHabits();
+      if (isMounted && data) {
+        setHabits(data);
+      }
+    };
+    fetchStoredHabits();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Toggle habit completed status and persist to AsyncStorage
   const handleToggleHabit = (id) => {
-    setHabits((prevHabits) =>
-      prevHabits.map((habit) =>
+    setHabits((prevHabits) => {
+      const updatedHabits = prevHabits.map((habit) =>
         habit.id === id ? { ...habit, completed: !habit.completed } : habit
-      )
-    );
+      );
+      // Persist updated habits locally
+      saveHabits(updatedHabits);
+      return updatedHabits;
+    });
   };
 
   const completedCount = habits.filter((habit) => habit.completed).length;

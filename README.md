@@ -1,17 +1,17 @@
 # HabitMonitor 🌿
 
-A beginner-friendly, minimal habit tracker built with **React Native (Expo)**, **Node.js**, **Express**, **MongoDB Atlas**, and **JWT**.
+A beginner-friendly, minimal habit tracker built with **React Native (Expo)**, **AsyncStorage**, **Node.js**, **Express**, and **JWT**.
 
 ---
 
 ## 📖 Project Overview
 
-**HabitMonitor** helps users build consistency and track daily habits with a clean, distraction-free green-and-white interface.
+**HabitMonitor** helps users build consistency and track daily habits with a clean, distraction-free green-and-white interface. Habit data is persisted locally on the device using **AsyncStorage**.
 
 ### Tech Stack
 - **Frontend:** React Native with Expo (SDK 58)
-- **Backend:** Node.js + Express
-- **Database:** MongoDB Atlas (Mongoose ODM)
+- **Local Persistence:** `@react-native-async-storage/async-storage`
+- **Backend:** Node.js + Express (independent API service)
 - **Authentication:** JSON Web Tokens (JWT) *(configured for upcoming auth phase)*
 - **Design:** Clean and minimal green-and-white theme (`#10B981` emerald green, `#FFFFFF` crisp white background)
 
@@ -25,12 +25,20 @@ mobile-project/
 │   ├── assets/                 # App icons, splash, and static assets
 │   ├── src/
 │   │   ├── components/         # Reusable UI components
+│   │   │   ├── BottomNav.js    # Persistent bottom navigation bar
+│   │   │   ├── DailyProgress.js# Daily progress bar & percentage card
+│   │   │   ├── HabitItem.js    # Individual habit item with custom checkbox
+│   │   │   ├── Header.js       # Welcome header and user greeting
+│   │   │   ├── PlaceholderTab.js# Placeholder screen for upcoming tabs
+│   │   │   └── WeeklyProgress.js# Weekly completion history & streak card
 │   │   ├── constants/          # Theme colors and styles (green/white palette)
 │   │   │   └── theme.js
 │   │   ├── navigation/         # Navigation stacks and tabs
 │   │   ├── screens/            # Application screens
+│   │   │   └── DashboardScreen.js # Main dashboard view with habit state
 │   │   ├── services/           # API integration and HTTP clients
-│   │   └── utils/              # Helper functions and formatters
+│   │   └── utils/              # Helper functions and storage utilities
+│   │       └── habitStorage.js # AsyncStorage utility for loading & saving habits
 │   ├── App.js                  # Frontend entry point
 │   ├── app.json                # Expo configuration (app name, splash, icons)
 │   ├── package.json            # Client dependencies and scripts
@@ -39,11 +47,8 @@ mobile-project/
 │
 ├── server/                     # Node.js + Express Backend
 │   ├── src/
-│   │   ├── config/             # Configuration files
-│   │   │   └── db.js           # MongoDB Atlas connection helper
 │   │   ├── controllers/        # Request handlers
 │   │   ├── middleware/         # Custom middlewares (auth, validation)
-│   │   ├── models/             # Mongoose database models
 │   │   ├── routes/             # Express API routes
 │   │   │   └── testRoutes.js   # Health check & test endpoints
 │   │   └── app.js              # Express app setup and middleware
@@ -80,11 +85,10 @@ mobile-project/
    npm install
    ```
 
-3. Configure environment variables:
+3. Configure environment variables (optional):
    ```bash
    cp .env.example .env
    ```
-   *(Optional for initial test: MongoDB Atlas URI can be filled in now or during the database setup phase.)*
 
 4. Start the backend development server:
    ```bash
@@ -128,7 +132,6 @@ mobile-project/
    - **iOS Simulator:** Press `i` in the Expo terminal or run `npm run ios`
    - **Android Emulator:** Press `a` in the Expo terminal or run `npm run android`
    - **Physical Device:** Scan the QR code using the **Expo Go** app (iOS Camera or Android Expo Go app)
-   - **Web Browser:** Press `w` in the Expo terminal or run `npm run web`
 
 ---
 
@@ -158,6 +161,6 @@ HabitMonitor uses a clean green-and-white palette located in `client/src/constan
 ## 📌 Next Steps
 
 1. Test frontend on Expo simulator / Expo Go.
-2. Connect MongoDB Atlas database cluster.
-3. Implement JWT authentication (Register / Login routes & UI).
-4. Build Habit Management & Dashboard UI.
+2. Implement habit creation & deletion modal.
+3. Add Progress & Profile tab functionality.
+4. Implement JWT authentication when user account sync is required.
