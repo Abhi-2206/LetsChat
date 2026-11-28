@@ -6,6 +6,9 @@ export default function DailyProgress({ completedCount = 0, totalCount = 0 }) {
   const percentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const getEncouragementMessage = () => {
+    if (totalCount === 0) {
+      return '✨ Add your first habit below to start tracking daily progress!';
+    }
     if (percentage === 100) {
       return '🎉 Fantastic! You completed all habits today!';
     }
