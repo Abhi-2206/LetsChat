@@ -1,41 +1,30 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { COLORS, SHADOWS } from '../constants/theme';
+import { COLORS } from '../constants/theme';
 
-export default function EmptyState({ onAddHabit, onResetSampleHabits }) {
+export default function EmptyState({
+  icon = '💬',
+  title = 'No conversations found',
+  description = 'Try searching with a different contact name.',
+  actionLabel,
+  onAction,
+}) {
   return (
-    <View style={[styles.container, SHADOWS.sm]}>
-      {/* Icon Badge */}
+    <View style={styles.container}>
       <View style={styles.iconCircle}>
-        <Text style={styles.iconText}>🌱</Text>
+        <Text style={styles.iconText}>{icon}</Text>
       </View>
-
-      {/* Message */}
-      <Text style={styles.title}>No habits yet</Text>
-      <Text style={styles.subtitle}>
-        Start building your daily consistency! Add your first habit or restore sample habits to get started.
-      </Text>
-
-      {/* Action Buttons */}
-      <View style={styles.actionsContainer}>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.description}>{description}</Text>
+      {actionLabel && onAction && (
         <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={onAddHabit}
+          style={styles.actionButton}
+          onPress={onAction}
           activeOpacity={0.8}
         >
-          <Text style={styles.primaryButtonText}>+ Add First Habit</Text>
+          <Text style={styles.actionButtonText}>{actionLabel}</Text>
         </TouchableOpacity>
-
-        {onResetSampleHabits && (
-          <TouchableOpacity
-            style={styles.secondaryButton}
-            onPress={onResetSampleHabits}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.secondaryButtonText}>Load Sample Habits</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      )}
     </View>
   );
 }
@@ -44,20 +33,21 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: COLORS.card,
     borderRadius: 20,
-    padding: 28,
-    marginHorizontal: 20,
-    marginBottom: 20,
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    marginHorizontal: 16,
+    marginVertical: 20,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
   iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.primaryLight,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: COLORS.primaryMuted,
     borderWidth: 1.5,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -69,54 +59,27 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.text,
-    letterSpacing: -0.3,
-    marginBottom: 6,
+    marginBottom: 8,
+    textAlign: 'center',
   },
-  subtitle: {
-    fontSize: 13,
+  description: {
+    fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-    maxWidth: 280,
-    fontWeight: '400',
+    lineHeight: 20,
+    marginBottom: 16,
+    maxWidth: 260,
   },
-  actionsContainer: {
-    width: '100%',
-    alignItems: 'center',
-    gap: 10,
-  },
-  primaryButton: {
+  actionButton: {
     backgroundColor: COLORS.primary,
-    height: 46,
-    borderRadius: 14,
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: COLORS.primaryDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 4,
   },
-  primaryButtonText: {
+  actionButtonText: {
     color: COLORS.white,
     fontSize: 14,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.card,
-  },
-  secondaryButtonText: {
-    color: COLORS.primaryDark,
-    fontSize: 13,
     fontWeight: '600',
   },
 });

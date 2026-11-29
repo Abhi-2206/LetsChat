@@ -3,28 +3,35 @@ import { StyleSheet, View, SafeAreaView, Platform, StatusBar as RNStatusBar } fr
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from './src/constants/theme';
 import DashboardScreen from './src/screens/DashboardScreen';
-import HistoryScreen from './src/screens/HistoryScreen';
+import ContactsScreen from './src/screens/ContactsScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
 import BottomNav from './src/components/BottomNav';
-import PlaceholderTab from './src/components/PlaceholderTab';
+import { SAMPLE_CONVERSATIONS } from './src/data/conversations';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState('chats');
+
+  // Compute total unread messages count for bottom navigation badge
+  const totalUnread = SAMPLE_CONVERSATIONS.reduce(
+    (acc, curr) => acc + (curr.unreadCount || 0),
+    0
+  );
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'history':
-      case 'progress':
-        return <HistoryScreen onNavigateToHome={() => setActiveTab('home')} />;
-      case 'profile':
+      case 'contacts':
         return (
-          <PlaceholderTab
-            title="Profile & Settings"
-            icon="👤"
-            description="Manage your account preferences, habit reminders, and notifications."
-            onBackHome={() => setActiveTab('home')}
+          <ContactsScreen
+            onStartChatWith={() => setActiveTab('chats')}
           />
         );
-      case 'home':
+      case 'profile':
+        return (
+          <ProfileScreen
+            onBackToChats={() => setActiveTab('chats')}
+          />
+        );
+      case 'chats':
       default:
         return <DashboardScreen onNavigateToTab={setActiveTab} />;
     }
@@ -32,13 +39,17 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" backgroundColor={COLORS.background} />
+      <StatusBar style="dark" backgroundColor={COLORS.card} />
       <View style={styles.container}>
-        {/* Main Content Area */}
+        {/* Main Messenger Content Area */}
         <View style={styles.mainContent}>{renderContent()}</View>
 
-        {/* Persistent Bottom Navigation */}
-        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+        {/* Bottom Navigation Bar: Chats, Contacts, Profile */}
+        <BottomNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          totalUnread={totalUnread}
+        />
       </View>
     </SafeAreaView>
   );
@@ -47,7 +58,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.card,
     paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
   },
   container: {

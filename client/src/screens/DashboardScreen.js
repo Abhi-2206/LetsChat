@@ -1,266 +1,359 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
+  ScrollView,
   Alert,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import { COLORS } from '../constants/theme';
 import Header from '../components/Header';
-import DailyProgress from '../components/DailyProgress';
-import HabitItem from '../components/HabitItem';
-import WeeklyProgress from '../components/WeeklyProgress';
+import SearchBar from '../components/SearchBar';
+import ChatItem from '../components/ChatItem';
 import EmptyState from '../components/EmptyState';
-import AddHabitModal from '../components/AddHabitModal';
-import {
-  loadHabits,
-  addHabit,
-  deleteHabit,
-  toggleHabit,
-  resetHabitsToDefault,
-  getWeeklyProgressStats,
-} from '../utils/habitStorage';
-import { formatDisplayDate } from '../utils/dateUtils';
+import Avatar from '../components/Avatar';
+import { SAMPLE_CONVERSATIONS, CURRENT_USER } from '../data/conversations';
 
 export default function DashboardScreen({ onNavigateToTab }) {
-  const [habits, setHabits] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'unread' | 'online'
+  const [conversations, setConversations] = useState(SAMPLE_CONVERSATIONS);
 
-  // 1. Load persisted habits from AsyncStorage on mount
-  useEffect(() => {
-    let isMounted = true;
-    const fetchHabits = async () => {
-      try {
-        const storedHabits = await loadHabits();
-        if (isMounted) {
-          setHabits(storedHabits);
-        }
-      } catch (error) {
-        console.error('Failed to load habits on mount:', error);
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    };
+  // Online contacts for quick story/active bar
+  const onlineUsers = useMemo(() => {
+    return conversations.filter((c) => c.isOnline);
+  }, [conversations]);
 
-    fetchHabits();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  // Filter conversations by search query and category pill
+  const filteredConversations = useMemo(() => {
+    return conversations.filter((c) => {
+      // Name match
+      const matchesSearch = c.name
+        .toLowerCase()
+        .includes(searchQuery.trim().toLowerCase());
 
-  // 2. Toggle habit completion for today
-  const handleToggleHabit = async (id) => {
-    const updated = await toggleHabit(habits, id);
-    setHabits(updated);
-  };
+      // Filter pill match
+      if (!matchesSearch) return false;
+      if (filterMode === 'unread') return c.unreadCount > 0;
+      if (filterMode === 'online') return c.isOnline;
+      return true;
+    });
+  }, [conversations, searchQuery, filterMode]);
 
-  // 3. Add new habit
-  const handleAddHabit = async (habitData) => {
-    const updated = await addHabit(habits, habitData);
-    setHabits(updated);
-  };
+  const totalUnread = useMemo(() => {
+    return conversations.reduce((acc, c) => acc + c.unreadCount, 0);
+  }, [conversations]);
 
-  // 4. Delete existing habit with confirmation
-  const handleDeleteHabit = (id, habitTitle) => {
-    const confirmDelete = async () => {
-      const updated = await deleteHabit(habits, id);
-      setHabits(updated);
-    };
+  const handleSelectConversation = (conv) => {
+    const alertTitle = `Chat with ${conv.name}`;
+    const alertMessage = `Status: ${conv.isOnline ? 'Online' : conv.lastSeen}\nLast: "${conv.lastMessage}"`;
 
     if (Platform.OS === 'web') {
-      if (window.confirm(`Delete habit "${habitTitle}"?`)) {
-        confirmDelete();
-      }
+      window.alert(`${alertTitle}\n\n${alertMessage}`);
     } else {
-      Alert.alert(
-        'Delete Habit',
-        `Are you sure you want to delete "${habitTitle}"?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Delete',
-            style: 'destructive',
-            onPress: confirmDelete,
-          },
-        ]
-      );
+      Alert.alert(alertTitle, alertMessage, [{ text: 'OK' }]);
     }
   };
 
-  // 5. Reset to sample habits helper
-  const handleResetSampleHabits = async () => {
-    const defaults = await resetHabitsToDefault();
-    setHabits(defaults);
+  const handleNewChat = () => {
+    if (onNavigateToTab) {
+      onNavigateToTab('contacts');
+    }
   };
 
-  const completedCount = habits.filter((h) => h.completed).length;
-  const totalCount = habits.length;
-
-  // Calculate real weekly statistics from current habits & completion history
-  const weeklyStats = getWeeklyProgressStats(habits);
-
   return (
-    <View style={styles.mainWrapper}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* 1. Welcome Header */}
-        <Header
-          greeting="Good morning!"
-          userName="Alex"
-          date={formatDisplayDate(new Date())}
-        />
+    <View style={styles.container}>
+      {/* 1. Header with MiniChat branding and profile avatar */}
+      <Header
+        title="MiniChat"
+        subtitle={`${onlineUsers.length} friends online`}
+        currentUser={CURRENT_USER}
+        onPressProfile={() => onNavigateToTab && onNavigateToTab('profile')}
+        onPressNewChat={handleNewChat}
+      />
 
-        {/* 2. Daily Progress Bar Card */}
-        <DailyProgress
-          completedCount={completedCount}
-          totalCount={totalCount}
-        />
+      {/* 2. Search Bar for filtering conversations */}
+      <SearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        onClear={() => setSearchQuery('')}
+        placeholder="Search conversations by contact..."
+      />
 
-        {/* 3. Today's Habits Section Header */}
-        <View style={styles.sectionHeaderRow}>
-          <View style={styles.sectionTitleGroup}>
-            <Text style={styles.sectionTitle}>Today's Habits</Text>
-            {totalCount > 0 ? (
-              <View style={styles.counterBadge}>
-                <Text style={styles.counterBadgeText}>
-                  {completedCount}/{totalCount}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Quick Add Habit Button */}
-          <TouchableOpacity
-            style={styles.addHabitButton}
-            onPress={() => setIsAddModalOpen(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.addHabitButtonText}>+ Add Habit</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 4. Habits List or Loading / Empty State */}
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color={COLORS.primary} />
-            <Text style={styles.loadingText}>Loading your habits...</Text>
-          </View>
-        ) : habits.length === 0 ? (
-          <EmptyState
-            onAddHabit={() => setIsAddModalOpen(true)}
-            onResetSampleHabits={handleResetSampleHabits}
+      {/* Main Content Area */}
+      <FlatList
+        data={filteredConversations}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <ChatItem
+            conversation={item}
+            onPress={handleSelectConversation}
           />
-        ) : (
-          <View style={styles.habitsList}>
-            {habits.map((habit) => (
-              <HabitItem
-                key={habit.id}
-                habit={habit}
-                onToggle={handleToggleHabit}
-                onDelete={handleDeleteHabit}
-              />
-            ))}
-          </View>
         )}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <>
+            {/* 3. Active Friends Horizontal Carousel (visible when not actively searching) */}
+            {searchQuery === '' && (
+              <View style={styles.activeUsersSection}>
+                <Text style={styles.sectionSubtitle}>Online Now</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.activeUsersScroll}
+                >
+                  {/* Current User Story Item */}
+                  <TouchableOpacity
+                    style={styles.activeUserItem}
+                    onPress={() => onNavigateToTab && onNavigateToTab('profile')}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.myStoryWrapper}>
+                      <Avatar
+                        initials={CURRENT_USER.avatarInitials}
+                        size={48}
+                        backgroundColor={COLORS.primaryLight}
+                        textColor={COLORS.primaryDark}
+                      />
+                      <View style={styles.addStoryPlusBadge}>
+                        <Text style={styles.addStoryPlusText}>+</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.activeUserName} numberOfLines={1}>
+                      Your Story
+                    </Text>
+                  </TouchableOpacity>
 
-        {/* 5. Weekly Progress Statistics Card (Dynamic Bar Chart) */}
-        <WeeklyProgress
-          weeklyStats={weeklyStats}
-          onViewHistory={
-            onNavigateToTab ? () => onNavigateToTab('history') : undefined
-          }
-        />
-      </ScrollView>
+                  {/* Online Contacts */}
+                  {onlineUsers.map((user) => (
+                    <TouchableOpacity
+                      key={`online_${user.id}`}
+                      style={styles.activeUserItem}
+                      onPress={() => handleSelectConversation(user)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.activeAvatarRing}>
+                        <Avatar
+                          initials={user.avatarInitials}
+                          size={46}
+                          backgroundColor={user.avatarBg}
+                          textColor={user.avatarColor}
+                          isOnline={true}
+                          showStatus={true}
+                        />
+                      </View>
+                      <Text style={styles.activeUserName} numberOfLines={1}>
+                        {user.name.split(' ')[0]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
 
-      {/* 6. Add Habit Modal */}
-      <AddHabitModal
-        visible={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onAddHabit={handleAddHabit}
+            {/* 4. Filter Pills and Category Counter */}
+            <View style={styles.filterPillsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  filterMode === 'all' && styles.filterPillActive,
+                ]}
+                onPress={() => setFilterMode('all')}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    filterMode === 'all' && styles.filterPillTextActive,
+                  ]}
+                >
+                  All ({conversations.length})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  filterMode === 'unread' && styles.filterPillActive,
+                ]}
+                onPress={() => setFilterMode('unread')}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    filterMode === 'unread' && styles.filterPillTextActive,
+                  ]}
+                >
+                  Unread {totalUnread > 0 ? `(${totalUnread})` : ''}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  filterMode === 'online' && styles.filterPillActive,
+                ]}
+                onPress={() => setFilterMode('online')}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    filterMode === 'online' && styles.filterPillTextActive,
+                  ]}
+                >
+                  Online ({onlineUsers.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Section Header */}
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>
+                {searchQuery
+                  ? `Search Results (${filteredConversations.length})`
+                  : filterMode === 'unread'
+                  ? 'Unread Messages'
+                  : 'Recent Conversations'}
+              </Text>
+            </View>
+          </>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon={searchQuery ? '🔍' : '💬'}
+            title={
+              searchQuery
+                ? `No contact matches "${searchQuery}"`
+                : 'No conversations found'
+            }
+            description={
+              searchQuery
+                ? 'Check spelling or try searching another name.'
+                : 'Start a conversation with one of your contacts.'
+            }
+            actionLabel={searchQuery ? 'Clear Search' : 'Find Contacts'}
+            onAction={
+              searchQuery
+                ? () => setSearchQuery('')
+                : () => onNavigateToTab && onNavigateToTab('contacts')
+            }
+          />
+        }
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mainWrapper: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  contentContainer: {
-    paddingBottom: 28,
+  listContent: {
+    paddingBottom: 24,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 14,
-    marginTop: 4,
+  activeUsersSection: {
+    backgroundColor: COLORS.card,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
   },
-  sectionTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
+  sectionSubtitle: {
+    fontSize: 12,
     fontWeight: '700',
-    color: COLORS.text,
-    letterSpacing: -0.3,
+    color: COLORS.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    paddingHorizontal: 20,
+    marginBottom: 8,
   },
-  counterBadge: {
-    backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
+  activeUsersScroll: {
+    paddingHorizontal: 16,
+    gap: 14,
   },
-  counterBadgeText: {
+  activeUserItem: {
+    alignItems: 'center',
+    width: 62,
+  },
+  myStoryWrapper: {
+    position: 'relative',
+    marginBottom: 4,
+  },
+  addStoryPlusBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    backgroundColor: COLORS.primary,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.white,
+  },
+  addStoryPlusText: {
+    color: COLORS.white,
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.primaryDark,
+    lineHeight: 14,
   },
-  addHabitButton: {
-    backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 12,
-    borderWidth: 1,
+  activeAvatarRing: {
+    padding: 2,
+    borderRadius: 26,
+    borderWidth: 2,
     borderColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 4,
   },
-  addHabitButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.primaryDark,
-  },
-  habitsList: {
-    marginBottom: 16,
-  },
-  loadingContainer: {
-    paddingVertical: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 13,
+  activeUserName: {
+    fontSize: 11,
+    fontWeight: '600',
     color: COLORS.textSecondary,
-    fontWeight: '500',
+    textAlign: 'center',
+  },
+  filterPillsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  filterPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  filterPillTextActive: {
+    color: COLORS.white,
+    fontWeight: '700',
+  },
+  sectionHeaderRow: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    letterSpacing: -0.2,
   },
 });

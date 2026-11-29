@@ -1,8 +1,8 @@
 {
-  "name": "habit-monitor",
+  "name": "minichat",
   "version": "1.0.0",
   "private": true,
-  "description": "HabitMonitor - Beginner-friendly habit tracker built with React Native (Expo) and Node.js/Express",
+  "description": "MiniChat - Modern Messenger Application built with React Native (Expo) and Node.js",
   "scripts": {
     "client": "npm --prefix client start",
     "client:ios": "npm --prefix client run ios",
