@@ -5,14 +5,18 @@ import { COLORS } from '../constants/theme';
 export default function BottomNav({ activeTab = 'home', onSelectTab }) {
   const tabs = [
     { key: 'home', label: 'Home', icon: '🏠' },
-    { key: 'progress', label: 'Progress', icon: '📊' },
+    { key: 'history', label: 'History', icon: '📊' },
     { key: 'profile', label: 'Profile', icon: '👤' },
   ];
 
   return (
     <View style={styles.navBar}>
       {tabs.map((tab) => {
-        const isActive = activeTab === tab.key;
+        // Support matching either 'history' or 'progress' as active
+        const isActive =
+          activeTab === tab.key ||
+          (tab.key === 'history' && activeTab === 'progress');
+
         return (
           <TouchableOpacity
             key={tab.key}

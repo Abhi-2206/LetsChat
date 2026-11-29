@@ -1,86 +1,136 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 
 export default function WeeklyProgress({
-  days = [
-    { day: 'Mon', completed: true, count: 4 },
-    { day: 'Tue', completed: true, count: 4 },
-    { day: 'Wed', completed: true, count: 3 },
-    { day: 'Thu', completed: true, count: 4 },
-    { day: 'Fri', completed: true, count: 4 },
-    { day: 'Sat', completed: true, count: 3, isToday: true },
-    { day: 'Sun', completed: false, count: 0 },
-  ],
-  completionRate = '86%',
-  streakCount = 6,
+  weeklyStats = {
+    days: [],
+    totalCompletedThisWeek: 0,
+    overallWeeklyRate: 0,
+    streakCount: 0,
+    totalHabits: 0,
+  },
+  onViewHistory,
 }) {
+  const {
+    days = [],
+    totalCompletedThisWeek = 0,
+    overallWeeklyRate = 0,
+    streakCount = 0,
+  } = weeklyStats;
+
   return (
     <View style={[styles.card, SHADOWS.sm]}>
-      {/* Card Header */}
+      {/* 1. Header with Title & Streak Badge */}
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.cardTitle}>Weekly Progress</Text>
-          <Text style={styles.cardSubtitle}>Past 7 days performance</Text>
+          <Text style={styles.cardSubtitle}>Monday – Sunday Performance</Text>
         </View>
         <View style={styles.streakBadge}>
-          <Text style={styles.streakText}>🔥 {streakCount} Days Streak</Text>
+          <Text style={styles.streakText}>
+            {streakCount > 0 ? `🔥 ${streakCount} Day Streak` : '🌱 Weekly Tracker'}
+          </Text>
         </View>
       </View>
 
-      {/* 7 Days Row */}
-      <View style={styles.daysRow}>
-        {days.map((item, index) => (
-          <View key={index} style={styles.dayCol}>
+      {/* 2. Simple Bar Chart (Pure React Native) */}
+      <View style={styles.chartContainer}>
+        {days.map((item, index) => {
+          const barHeightPercentage = Math.max(
+            item.percentage,
+            item.completedCount > 0 ? 12 : 0
+          );
+
+          return (
             <View
+              key={index}
               style={[
-                styles.dayCircle,
-                item.completed && styles.dayCircleCompleted,
-                item.isToday && styles.dayCircleToday,
+                styles.dayColumn,
+                item.isToday && styles.dayColumnToday,
               ]}
             >
-              {item.completed ? (
-                <Text style={styles.dayCircleCheck}>✓</Text>
-              ) : (
+              {/* Count above bar */}
+              <Text
+                style={[
+                  styles.countText,
+                  item.completedCount > 0 && styles.countTextActive,
+                  item.isToday && styles.countTextToday,
+                ]}
+              >
+                {item.completedCount}
+              </Text>
+
+              {/* Vertical Bar Track */}
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    { height: `${barHeightPercentage}%` },
+                    item.isToday && styles.barFillToday,
+                  ]}
+                />
+              </View>
+
+              {/* Day Label */}
+              <Text
+                style={[
+                  styles.dayLabel,
+                  item.isToday && styles.dayLabelToday,
+                ]}
+              >
+                {item.dayName}
+              </Text>
+
+              {/* Date Number */}
+              <View
+                style={[
+                  styles.dateNumberWrapper,
+                  item.isToday && styles.dateNumberWrapperToday,
+                ]}
+              >
                 <Text
                   style={[
-                    styles.dayCircleText,
-                    item.isToday && styles.dayCircleTodayText,
+                    styles.dateNumberText,
+                    item.isToday && styles.dateNumberTextToday,
                   ]}
                 >
-                  -
+                  {item.dateNumber}
                 </Text>
-              )}
+              </View>
             </View>
-            <Text
-              style={[
-                styles.dayLabel,
-                item.isToday && styles.dayLabelToday,
-              ]}
-            >
-              {item.day}
-            </Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
-      {/* Weekly Stats Summary Footer */}
+      {/* 3. Summary Statistics Footer */}
       <View style={styles.statsContainer}>
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>{completionRate}</Text>
-          <Text style={styles.statLabel}>Success Rate</Text>
+          <Text style={styles.statValue}>{overallWeeklyRate}%</Text>
+          <Text style={styles.statLabel}>Weekly Rate</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>22</Text>
+          <Text style={styles.statValue}>{totalCompletedThisWeek}</Text>
           <Text style={styles.statLabel}>Completed</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statBox}>
-          <Text style={styles.statValue}>+12%</Text>
-          <Text style={styles.statLabel}>vs Last Week</Text>
+          <Text style={styles.statValue}>{streakCount} Days</Text>
+          <Text style={styles.statLabel}>Current Streak</Text>
         </View>
       </View>
+
+      {/* 4. Link to Full History Screen */}
+      {onViewHistory && (
+        <TouchableOpacity
+          style={styles.historyLinkRow}
+          onPress={onViewHistory}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.historyLinkText}>View Detailed History & Logs →</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -91,7 +141,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 20,
     marginHorizontal: 20,
-    marginBottom: 28,
+    marginBottom: 24,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
@@ -112,7 +162,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   streakBadge: {
-    backgroundColor: '#FEF3C7', // Warm amber highlight
+    backgroundColor: '#FEF3C7',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
@@ -122,51 +172,78 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#B45309',
   },
-  daysRow: {
+  chartContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     paddingVertical: 10,
     marginBottom: 16,
   },
-  dayCol: {
+  dayColumn: {
     alignItems: 'center',
+    flex: 1,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
-  dayCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.borderLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
+  dayColumnToday: {
+    backgroundColor: COLORS.primaryMuted,
   },
-  dayCircleCompleted: {
-    backgroundColor: COLORS.primary,
-  },
-  dayCircleToday: {
-    borderWidth: 2,
-    borderColor: COLORS.primaryDark,
-  },
-  dayCircleCheck: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  dayCircleText: {
-    fontSize: 12,
+  countText: {
+    fontSize: 11,
+    fontWeight: '600',
     color: COLORS.textMuted,
+    marginBottom: 4,
   },
-  dayCircleTodayText: {
+  countTextActive: {
     color: COLORS.primaryDark,
-    fontWeight: 'bold',
+    fontWeight: '700',
+  },
+  countTextToday: {
+    color: COLORS.primaryDark,
+  },
+  barTrack: {
+    width: 18,
+    height: 72,
+    backgroundColor: COLORS.borderLight,
+    borderRadius: 9,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  barFill: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    borderRadius: 9,
+  },
+  barFillToday: {
+    backgroundColor: COLORS.primaryDark,
   },
   dayLabel: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
+    fontSize: 11,
     fontWeight: '500',
+    color: COLORS.textSecondary,
+    marginBottom: 2,
   },
   dayLabelToday: {
+    color: COLORS.primaryDark,
+    fontWeight: '700',
+  },
+  dateNumberWrapper: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateNumberWrapperToday: {
+    backgroundColor: COLORS.primaryLight,
+  },
+  dateNumberText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  dateNumberTextToday: {
     color: COLORS.primaryDark,
     fontWeight: '700',
   },
@@ -197,5 +274,15 @@ const styles = StyleSheet.create({
     width: 1,
     height: 24,
     backgroundColor: COLORS.border,
+  },
+  historyLinkRow: {
+    marginTop: 12,
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  historyLinkText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.primaryDark,
   },
 });

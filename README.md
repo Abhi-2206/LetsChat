@@ -25,19 +25,23 @@ mobile-project/
 │   ├── assets/                 # App icons, splash, and static assets
 │   ├── src/
 │   │   ├── components/         # Reusable UI components
+│   │   │   ├── AddHabitModal.js# Modal for creating new habits
 │   │   │   ├── BottomNav.js    # Persistent bottom navigation bar
 │   │   │   ├── DailyProgress.js# Daily progress bar & percentage card
-│   │   │   ├── HabitItem.js    # Individual habit item with custom checkbox
+│   │   │   ├── EmptyState.js   # Empty state card when no habits exist
+│   │   │   ├── HabitItem.js    # Individual habit item with custom checkbox & delete
 │   │   │   ├── Header.js       # Welcome header and user greeting
 │   │   │   ├── PlaceholderTab.js# Placeholder screen for upcoming tabs
-│   │   │   └── WeeklyProgress.js# Weekly completion history & streak card
+│   │   │   └── WeeklyProgress.js# Dynamic weekly completion bar chart & streak
 │   │   ├── constants/          # Theme colors and styles (green/white palette)
 │   │   │   └── theme.js
 │   │   ├── navigation/         # Navigation stacks and tabs
 │   │   ├── screens/            # Application screens
-│   │   │   └── DashboardScreen.js # Main dashboard view with habit state
+│   │   │   ├── DashboardScreen.js # Main dashboard view with habit state
+│   │   │   └── HistoryScreen.js   # Habit history log & date navigator
 │   │   ├── services/           # API integration and HTTP clients
 │   │   └── utils/              # Helper functions and storage utilities
+│   │       ├── dateUtils.js    # Date formatting, Monday–Sunday calculation, streaks
 │   │       └── habitStorage.js # AsyncStorage utility for loading & saving habits
 │   ├── App.js                  # Frontend entry point
 │   ├── app.json                # Expo configuration (app name, splash, icons)

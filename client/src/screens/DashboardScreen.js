@@ -22,9 +22,11 @@ import {
   deleteHabit,
   toggleHabit,
   resetHabitsToDefault,
+  getWeeklyProgressStats,
 } from '../utils/habitStorage';
+import { formatDisplayDate } from '../utils/dateUtils';
 
-export default function DashboardScreen() {
+export default function DashboardScreen({ onNavigateToTab }) {
   const [habits, setHabits] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -53,16 +55,11 @@ export default function DashboardScreen() {
     };
   }, []);
 
-  // 2. Toggle habit completion
+  // 2. Toggle habit completion for today
   const handleToggleHabit = async (id) => {
-    // Instant UI update
-    const updated = habits.map((h) =>
-      h.id === id ? { ...h, completed: !h.completed } : h
-    );
+    // Instant update and AsyncStorage persistence
+    const updated = await toggleHabit(habits, id);
     setHabits(updated);
-
-    // Persist to AsyncStorage
-    await toggleHabit(habits, id);
   };
 
   // 3. Add new habit
@@ -107,6 +104,9 @@ export default function DashboardScreen() {
   const completedCount = habits.filter((h) => h.completed).length;
   const totalCount = habits.length;
 
+  // Calculate real weekly statistics from current habits & completion history
+  const weeklyStats = getWeeklyProgressStats(habits);
+
   return (
     <View style={styles.mainWrapper}>
       <ScrollView
@@ -118,7 +118,7 @@ export default function DashboardScreen() {
         <Header
           greeting="Good morning!"
           userName="Alex"
-          date="Saturday, Nov 28"
+          date={formatDisplayDate(new Date())}
         />
 
         {/* 2. Daily Progress Bar Card */}
@@ -174,10 +174,12 @@ export default function DashboardScreen() {
           </View>
         )}
 
-        {/* 5. Weekly Progress Statistics Card */}
+        {/* 5. Weekly Progress Statistics Card (Dynamic Bar Chart) */}
         <WeeklyProgress
-          completionRate={totalCount > 0 ? `${Math.round((completedCount / totalCount) * 100)}%` : '0%'}
-          streakCount={completedCount > 0 ? 6 : 0}
+          weeklyStats={weeklyStats}
+          onViewHistory={
+            onNavigateToTab ? () => onNavigateToTab('history') : undefined
+          }
         />
       </ScrollView>
 

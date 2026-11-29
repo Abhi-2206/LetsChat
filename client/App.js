@@ -3,6 +3,7 @@ import { StyleSheet, View, SafeAreaView, Platform, StatusBar as RNStatusBar } fr
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from './src/constants/theme';
 import DashboardScreen from './src/screens/DashboardScreen';
+import HistoryScreen from './src/screens/HistoryScreen';
 import BottomNav from './src/components/BottomNav';
 import PlaceholderTab from './src/components/PlaceholderTab';
 
@@ -11,15 +12,9 @@ export default function App() {
 
   const renderContent = () => {
     switch (activeTab) {
+      case 'history':
       case 'progress':
-        return (
-          <PlaceholderTab
-            title="Progress & Trends"
-            icon="📊"
-            description="Deep analytics, monthly streaks, and completion breakdowns are coming in the next milestone!"
-            onBackHome={() => setActiveTab('home')}
-          />
-        );
+        return <HistoryScreen onNavigateToHome={() => setActiveTab('home')} />;
       case 'profile':
         return (
           <PlaceholderTab
@@ -31,7 +26,7 @@ export default function App() {
         );
       case 'home':
       default:
-        return <DashboardScreen />;
+        return <DashboardScreen onNavigateToTab={setActiveTab} />;
     }
   };
 
