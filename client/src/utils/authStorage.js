@@ -1,10 +1,9 @@
 /**
- * authStorage.js — Local demo authentication using AsyncStorage.
+ * authStorage.js — Local demo authentication and profile management using AsyncStorage.
  *
  * Security approach:
  *   - Passwords are hashed with a simple djb2-style string hash before storage.
- *   - This is NOT cryptographically secure — it is a demo-only measure so
- *     passwords are never stored as plain text, even locally.
+ *   - This is a demo-only measure so passwords are never stored as plain text.
  *   - No backend, JWT, or network calls are used.
  */
 
@@ -24,17 +23,31 @@ function hashString(str) {
 }
 
 function hashPassword(password) {
-  // Salt with a fixed demo prefix so the raw password is never stored
   return hashString('minichat_demo_salt_v1' + password);
 }
+
+// ─── Initial Seed Demo User ──────────────────────────────────────────────────
+const DEFAULT_DEMO_USER = {
+  id: 'user_alex_morgan',
+  fullName: 'Alex Morgan',
+  email: 'alex.morgan@minichat.io',
+  passwordHash: hashPassword('password123'),
+  createdAt: '2026-01-15T09:30:00.000Z',
+  avatarInitials: 'AM',
+};
 
 // ─── User store helpers ───────────────────────────────────────────────────────
 async function getUsers() {
   try {
     const raw = await AsyncStorage.getItem(USERS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) {
+      // Seed default demo user for instant out-of-the-box demo testing
+      await AsyncStorage.setItem(USERS_KEY, JSON.stringify([DEFAULT_DEMO_USER]));
+      return [DEFAULT_DEMO_USER];
+    }
+    return JSON.parse(raw);
   } catch {
-    return [];
+    return [DEFAULT_DEMO_USER];
   }
 }
 
@@ -59,17 +72,20 @@ export async function registerUser({ fullName, email, password }) {
     return { success: false, error: 'An account with this email already exists.' };
   }
 
+  const initials = trimmedName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || 'U';
+
   const newUser = {
     id: `user_${Date.now()}`,
     fullName: trimmedName,
     email: trimmedEmail,
     passwordHash: hashPassword(password),
     createdAt: new Date().toISOString(),
-    avatarInitials: trimmedName
-      .split(' ')
-      .slice(0, 2)
-      .map((w) => w[0].toUpperCase())
-      .join(''),
+    avatarInitials: initials,
   };
 
   await saveUsers([...users, newUser]);
@@ -108,7 +124,67 @@ export async function loginUser({ email, password }) {
 }
 
 /**
- * Log out the current user — clears the persisted session.
+ * Update user profile details (Name & Email).
+ * Returns { success: true, user } or { success: false, error: string }
+ */
+export async function updateUserProfile({ id, fullName, email }) {
+  const trimmedName = fullName.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+
+  const users = await getUsers();
+
+  // Check if another account is already using the new email
+  const emailConflict = users.find(
+    (u) => u.email === trimmedEmail && u.id !== id
+  );
+  if (emailConflict) {
+    return { success: false, error: 'This email is already in use by another account.' };
+  }
+
+  const initials = trimmedName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || 'U';
+
+  let updatedUser = null;
+  const updatedUsers = users.map((u) => {
+    if (u.id === id || (id == null && u.email === trimmedEmail)) {
+      updatedUser = {
+        ...u,
+        fullName: trimmedName,
+        email: trimmedEmail,
+        avatarInitials: initials,
+      };
+      return updatedUser;
+    }
+    return u;
+  });
+
+  if (!updatedUser) {
+    updatedUser = {
+      id: id || `user_${Date.now()}`,
+      fullName: trimmedName,
+      email: trimmedEmail,
+      avatarInitials: initials,
+      createdAt: new Date().toISOString(),
+    };
+    updatedUsers.push(updatedUser);
+  }
+
+  await saveUsers(updatedUsers);
+
+  // Update session
+  const sessionUser = { ...updatedUser };
+  delete sessionUser.passwordHash;
+  await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
+
+  return { success: true, user: sessionUser };
+}
+
+/**
+ * Log out the current user — clears the active session while keeping account data.
  */
 export async function logoutUser() {
   await AsyncStorage.removeItem(SESSION_KEY);

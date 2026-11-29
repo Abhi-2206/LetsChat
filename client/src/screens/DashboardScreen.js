@@ -16,8 +16,21 @@ import ChatItem from '../components/ChatItem';
 import EmptyState from '../components/EmptyState';
 import Avatar from '../components/Avatar';
 import { SAMPLE_CONVERSATIONS, CURRENT_USER } from '../data/conversations';
+import { useAuth } from '../context/AuthContext';
 
 export default function DashboardScreen({ onNavigateToTab }) {
+  const { user } = useAuth();
+
+  const activeUser = useMemo(() => {
+    if (!user) return CURRENT_USER;
+    return {
+      ...CURRENT_USER,
+      name: user.fullName || CURRENT_USER.name,
+      avatarInitials: user.avatarInitials || CURRENT_USER.avatarInitials,
+      email: user.email || CURRENT_USER.email,
+    };
+  }, [user]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'unread' | 'online'
   const [conversations, setConversations] = useState(SAMPLE_CONVERSATIONS);
@@ -70,7 +83,7 @@ export default function DashboardScreen({ onNavigateToTab }) {
       <Header
         title="MiniChat"
         subtitle={`${onlineUsers.length} friends online`}
-        currentUser={CURRENT_USER}
+        currentUser={activeUser}
         onPressProfile={() => onNavigateToTab && onNavigateToTab('profile')}
         onPressNewChat={handleNewChat}
       />
@@ -114,7 +127,7 @@ export default function DashboardScreen({ onNavigateToTab }) {
                   >
                     <View style={styles.myStoryWrapper}>
                       <Avatar
-                        initials={CURRENT_USER.avatarInitials}
+                        initials={activeUser.avatarInitials}
                         size={48}
                         backgroundColor={COLORS.primaryLight}
                         textColor={COLORS.primaryDark}

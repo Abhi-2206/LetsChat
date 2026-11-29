@@ -1,7 +1,7 @@
 /**
  * AuthContext.js — Global authentication state for MiniChat.
  *
- * Provides: { user, isLoading, login, register, logout }
+ * Provides: { user, isLoading, login, register, logout, updateProfile }
  * Wrap <App /> with <AuthProvider> to make auth available everywhere.
  */
 
@@ -10,6 +10,7 @@ import {
   loginUser,
   registerUser,
   logoutUser,
+  updateUserProfile,
   getStoredSession,
 } from '../utils/authStorage';
 
@@ -40,13 +41,24 @@ export function AuthProvider({ children }) {
     return result;
   };
 
+  const updateProfile = async ({ fullName, email }) => {
+    if (!user) return { success: false, error: 'No active user session' };
+    const result = await updateUserProfile({ id: user.id, fullName, email });
+    if (result.success) {
+      setUser(result.user);
+    }
+    return result;
+  };
+
   const logout = async () => {
     await logoutUser();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, login, register, logout, updateProfile }}
+    >
       {children}
     </AuthContext.Provider>
   );
