@@ -13,7 +13,7 @@ export default function EmptyState({ onAddHabit, onResetSampleHabits }) {
       {/* Message */}
       <Text style={styles.title}>No habits yet</Text>
       <Text style={styles.subtitle}>
-        Start building your daily consistency! Add your first habit or load sample habits to get started.
+        Start building your daily consistency! Add your first habit or restore sample habits to get started.
       </Text>
 
       {/* Action Buttons */}
@@ -69,15 +69,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.text,
-    marginBottom: 8,
+    letterSpacing: -0.3,
+    marginBottom: 6,
   },
   subtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 20,
     maxWidth: 280,
+    fontWeight: '400',
   },
   actionsContainer: {
     width: '100%',
@@ -86,11 +88,16 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: COLORS.primary,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
+    height: 46,
     borderRadius: 14,
     width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: COLORS.primaryDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
   },
   primaryButtonText: {
     color: COLORS.white,
@@ -98,13 +105,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
+    height: 42,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
     width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.card,
   },
   secondaryButtonText: {
     color: COLORS.primaryDark,

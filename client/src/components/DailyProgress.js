@@ -13,24 +13,25 @@ export default function DailyProgress({ completedCount = 0, totalCount = 0 }) {
       return '🎉 Fantastic! You completed all habits today!';
     }
     if (percentage >= 50) {
-      return '⚡ More than halfway there! Keep up the momentum!';
+      return '⚡ More than halfway there! Keep up the great momentum.';
     }
     if (percentage > 0) {
-      return '🌱 Great start! Keep going to hit your daily goal.';
+      return '🌱 Great start! Complete your remaining habits today.';
     }
     return '✨ Ready for a productive day? Complete your first habit!';
   };
 
   return (
     <View style={[styles.card, SHADOWS.sm]}>
-      {/* Top Header */}
+      {/* Header Row */}
       <View style={styles.headerRow}>
-        <View>
+        <View style={styles.titleGroup}>
           <Text style={styles.cardTitle}>Daily Progress</Text>
           <Text style={styles.cardSubtitle}>
             {completedCount} of {totalCount} completed
           </Text>
         </View>
+
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{percentage}%</Text>
         </View>
@@ -41,8 +42,10 @@ export default function DailyProgress({ completedCount = 0, totalCount = 0 }) {
         <View style={[styles.progressBarFill, { width: `${percentage}%` }]} />
       </View>
 
-      {/* Motivational Subtext */}
-      <Text style={styles.encouragementText}>{getEncouragementMessage()}</Text>
+      {/* Status Footer */}
+      <View style={styles.footerRow}>
+        <Text style={styles.encouragementText}>{getEncouragementMessage()}</Text>
+      </View>
     </View>
   );
 }
@@ -63,42 +66,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  titleGroup: {
+    flex: 1,
+  },
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.text,
+    letterSpacing: -0.3,
     marginBottom: 2,
   },
   cardSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   badge: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   badgeText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     color: COLORS.primaryDark,
+    letterSpacing: 0.2,
   },
   progressBarBackground: {
-    height: 10,
+    height: 12,
     backgroundColor: COLORS.borderLight,
-    borderRadius: 5,
+    borderRadius: 6,
     overflow: 'hidden',
     marginBottom: 12,
   },
   progressBarFill: {
     height: '100%',
     backgroundColor: COLORS.primary,
-    borderRadius: 5,
+    borderRadius: 6,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   encouragementText: {
     fontSize: 12,
     color: COLORS.primaryDark,
-    fontWeight: '500',
+    fontWeight: '600',
+    lineHeight: 16,
   },
 });

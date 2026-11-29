@@ -23,18 +23,29 @@ export default function WeeklyProgress({
     <View style={[styles.card, SHADOWS.sm]}>
       {/* 1. Header with Title & Streak Badge */}
       <View style={styles.headerRow}>
-        <View>
+        <View style={styles.headerTextGroup}>
           <Text style={styles.cardTitle}>Weekly Progress</Text>
-          <Text style={styles.cardSubtitle}>Monday – Sunday Performance</Text>
+          <Text style={styles.cardSubtitle}>Monday – Sunday Overview</Text>
         </View>
-        <View style={styles.streakBadge}>
-          <Text style={styles.streakText}>
+
+        <View
+          style={[
+            styles.streakBadge,
+            streakCount > 0 ? styles.streakBadgeActive : styles.streakBadgeInactive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.streakText,
+              streakCount > 0 ? styles.streakTextActive : styles.streakTextInactive,
+            ]}
+          >
             {streakCount > 0 ? `🔥 ${streakCount} Day Streak` : '🌱 Weekly Tracker'}
           </Text>
         </View>
       </View>
 
-      {/* 2. Simple Bar Chart (Pure React Native) */}
+      {/* 2. Simple Bar Chart */}
       <View style={styles.chartContainer}>
         {days.map((item, index) => {
           const barHeightPercentage = Math.max(
@@ -82,7 +93,7 @@ export default function WeeklyProgress({
                 {item.dayName}
               </Text>
 
-              {/* Date Number */}
+              {/* Date Number Badge */}
               <View
                 style={[
                   styles.dateNumberWrapper,
@@ -151,26 +162,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  headerTextGroup: {
+    flex: 1,
+    paddingRight: 8,
+  },
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.text,
+    letterSpacing: -0.3,
     marginBottom: 2,
   },
   cardSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   streakBadge: {
-    backgroundColor: '#FEF3C7',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
   },
+  streakBadgeActive: {
+    backgroundColor: COLORS.warningLight,
+  },
+  streakBadgeInactive: {
+    backgroundColor: COLORS.primaryLight,
+  },
   streakText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  streakTextActive: {
     color: '#B45309',
+  },
+  streakTextInactive: {
+    color: COLORS.primaryDark,
   },
   chartContainer: {
     flexDirection: 'row',
@@ -182,17 +209,19 @@ const styles = StyleSheet.create({
   dayColumn: {
     alignItems: 'center',
     flex: 1,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
   dayColumnToday: {
     backgroundColor: COLORS.primaryMuted,
+    borderWidth: 1,
+    borderColor: COLORS.primaryLight,
   },
   countText: {
     fontSize: 11,
     fontWeight: '600',
     color: COLORS.textMuted,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   countTextActive: {
     color: COLORS.primaryDark,
@@ -202,10 +231,10 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
   },
   barTrack: {
-    width: 18,
-    height: 72,
+    width: 16,
+    height: 74,
     backgroundColor: COLORS.borderLight,
-    borderRadius: 9,
+    borderRadius: 8,
     justifyContent: 'flex-end',
     overflow: 'hidden',
     marginBottom: 8,
@@ -213,20 +242,20 @@ const styles = StyleSheet.create({
   barFill: {
     width: '100%',
     backgroundColor: COLORS.primary,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   barFillToday: {
     backgroundColor: COLORS.primaryDark,
   },
   dayLabel: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
     color: COLORS.textSecondary,
-    marginBottom: 2,
+    marginBottom: 3,
   },
   dayLabelToday: {
     color: COLORS.primaryDark,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   dateNumberWrapper: {
     width: 20,
@@ -245,15 +274,15 @@ const styles = StyleSheet.create({
   },
   dateNumberTextToday: {
     color: COLORS.primaryDark,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   statsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
     backgroundColor: COLORS.primaryMuted,
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 16,
+    paddingVertical: 14,
     paddingHorizontal: 8,
   },
   statBox: {
@@ -261,14 +290,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statValue: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontWeight: '800',
     color: COLORS.primaryDark,
+    letterSpacing: -0.3,
     marginBottom: 2,
   },
   statLabel: {
     fontSize: 11,
     color: COLORS.textSecondary,
+    fontWeight: '600',
   },
   statDivider: {
     width: 1,
@@ -276,13 +307,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
   },
   historyLinkRow: {
-    marginTop: 12,
+    marginTop: 14,
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   historyLinkText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
 });

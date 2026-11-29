@@ -297,21 +297,24 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   header: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 12,
+    paddingBottom: 14,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '800',
     color: COLORS.text,
+    letterSpacing: -0.5,
     marginBottom: 4,
   },
   headerSubtitle: {
     fontSize: 13,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   dateNavCard: {
     backgroundColor: COLORS.card,
@@ -329,8 +332,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   navArrowButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: COLORS.borderLight,
   },
@@ -352,7 +355,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.text,
-    marginBottom: 2,
+    letterSpacing: -0.2,
+    marginBottom: 3,
   },
   todayPill: {
     backgroundColor: COLORS.primaryLight,
@@ -368,7 +372,7 @@ const styles = StyleSheet.create({
   },
   jumpToTodayText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.primaryDark,
     textDecorationLine: 'underline',
   },
@@ -378,7 +382,7 @@ const styles = StyleSheet.create({
   },
   dayPill: {
     width: 46,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: 14,
     backgroundColor: COLORS.background,
     borderWidth: 1,
@@ -389,6 +393,11 @@ const styles = StyleSheet.create({
   dayPillSelected: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
+    shadowColor: COLORS.primaryDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
   },
   dayPillName: {
     fontSize: 11,
@@ -398,6 +407,7 @@ const styles = StyleSheet.create({
   },
   dayPillNameSelected: {
     color: COLORS.white,
+    fontWeight: '700',
   },
   dayPillNumber: {
     fontSize: 14,
@@ -406,13 +416,14 @@ const styles = StyleSheet.create({
   },
   dayPillNumberSelected: {
     color: COLORS.white,
+    fontWeight: '800',
   },
   completionDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
     backgroundColor: COLORS.primary,
-    marginTop: 3,
+    marginTop: 4,
   },
   completionDotSelected: {
     backgroundColor: COLORS.white,
@@ -429,12 +440,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.text,
+    letterSpacing: -0.2,
     flex: 1,
   },
   countBadge: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 12,
   },
   countBadgeText: {
@@ -444,7 +456,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 24,
     marginHorizontal: 20,
     marginBottom: 20,
@@ -466,15 +478,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 19,
     maxWidth: 280,
+    fontWeight: '400',
   },
   homeButton: {
-    marginTop: 14,
+    marginTop: 16,
     backgroundColor: COLORS.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 18,
+    height: 42,
+    paddingHorizontal: 20,
     borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   homeButtonText: {
     color: COLORS.white,
@@ -490,15 +505,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.card,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
   habitIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     backgroundColor: COLORS.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
@@ -514,26 +529,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.text,
+    letterSpacing: -0.2,
     marginBottom: 2,
   },
   habitMeta: {
     fontSize: 12,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   donePill: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 10,
   },
   donePillText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.primaryDark,
   },
   groupCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     marginHorizontal: 20,
     marginBottom: 12,
@@ -556,7 +573,7 @@ const styles = StyleSheet.create({
   },
   groupCount: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.primaryDark,
   },
   groupHabitsList: {
@@ -573,6 +590,7 @@ const styles = StyleSheet.create({
   groupHabitTitle: {
     fontSize: 14,
     color: COLORS.text,
+    fontWeight: '500',
     flex: 1,
   },
   groupHabitCheck: {

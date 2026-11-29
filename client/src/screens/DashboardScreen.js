@@ -57,7 +57,6 @@ export default function DashboardScreen({ onNavigateToTab }) {
 
   // 2. Toggle habit completion for today
   const handleToggleHabit = async (id) => {
-    // Instant update and AsyncStorage persistence
     const updated = await toggleHabit(habits, id);
     setHabits(updated);
   };
@@ -203,7 +202,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   contentContainer: {
-    paddingBottom: 24,
+    paddingBottom: 28,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -222,6 +221,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.text,
+    letterSpacing: -0.3,
   },
   counterBadge: {
     backgroundColor: COLORS.primaryLight,
@@ -231,16 +231,18 @@ const styles = StyleSheet.create({
   },
   counterBadgeText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: COLORS.primaryDark,
   },
   addHabitButton: {
     backgroundColor: COLORS.primaryLight,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    height: 34,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addHabitButtonText: {
     fontSize: 13,
@@ -251,13 +253,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   loadingContainer: {
-    paddingVertical: 32,
+    paddingVertical: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadingText: {
-    marginTop: 8,
+    marginTop: 10,
     fontSize: 13,
     color: COLORS.textSecondary,
+    fontWeight: '500',
   },
 });

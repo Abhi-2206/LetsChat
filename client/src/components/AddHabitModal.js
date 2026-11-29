@@ -43,7 +43,7 @@ export default function AddHabitModal({ visible, onClose, onAddHabit }) {
 
     onAddHabit({
       title: trimmedTitle,
-      target: target.trim() || 'Daily habit',
+      target: target.trim() || 'Daily goal',
       category: category.trim() || 'General',
       icon: selectedIcon,
     });
@@ -69,14 +69,17 @@ export default function AddHabitModal({ visible, onClose, onAddHabit }) {
           onPress={handleClose}
         />
 
-        <View style={[styles.modalContent, SHADOWS.md]}>
+        <View style={[styles.modalContent, SHADOWS.modal]}>
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
             {/* Modal Header */}
             <View style={styles.headerRow}>
-              <Text style={styles.modalTitle}>Add New Habit</Text>
+              <View>
+                <Text style={styles.modalTitle}>Add New Habit</Text>
+                <Text style={styles.modalSubtitle}>Create a habit you want to build daily</Text>
+              </View>
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={handleClose}
@@ -180,7 +183,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   backdrop: {
     flex: 1,
@@ -197,13 +200,20 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 18,
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.text,
+    letterSpacing: -0.3,
+    marginBottom: 2,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   closeButton: {
     width: 32,
@@ -214,21 +224,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     color: COLORS.textSecondary,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   errorBox: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerLight,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 10,
     marginBottom: 12,
   },
   errorText: {
-    color: '#DC2626',
+    color: COLORS.danger,
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   inputLabel: {
     fontSize: 13,
@@ -241,15 +251,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
     fontSize: 15,
     color: COLORS.text,
     marginBottom: 14,
   },
   inputError: {
-    borderColor: '#EF4444',
+    borderColor: COLORS.danger,
   },
   iconPickerRow: {
     flexDirection: 'row',
@@ -259,8 +269,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   iconOption: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: COLORS.background,
     borderWidth: 1,
@@ -279,16 +289,17 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
+    marginTop: 6,
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 13,
+    height: 48,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.card,
   },
   cancelButtonText: {
     fontSize: 15,
@@ -298,10 +309,15 @@ const styles = StyleSheet.create({
   submitButton: {
     flex: 2,
     backgroundColor: COLORS.primary,
-    paddingVertical: 13,
+    height: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: COLORS.primaryDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
   },
   submitButtonText: {
     fontSize: 15,

@@ -40,7 +40,13 @@ export default function HabitItem({ habit, onToggle, onDelete }) {
           >
             {title}
           </Text>
-          <Text style={styles.metaText} numberOfLines={1}>
+          <Text
+            style={[
+              styles.metaText,
+              completed && styles.metaTextCompleted,
+            ]}
+            numberOfLines={1}
+          >
             {target} {category ? `• ${category}` : ''}
           </Text>
         </View>
@@ -62,7 +68,7 @@ export default function HabitItem({ habit, onToggle, onDelete }) {
           style={styles.deleteButton}
           onPress={() => onDelete(id, title)}
           activeOpacity={0.6}
-          hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
           accessibilityLabel={`Delete ${title}`}
         >
           <Text style={styles.deleteButtonText}>✕</Text>
@@ -77,19 +83,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.card,
-    borderRadius: 16,
+    borderRadius: 18,
     marginHorizontal: 20,
-    marginBottom: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
-    paddingLeft: 16,
+    paddingLeft: 14,
     paddingRight: 10,
     paddingVertical: 12,
   },
   containerCompleted: {
     backgroundColor: COLORS.card,
-    borderColor: COLORS.border,
-    opacity: 0.88,
+    borderColor: COLORS.borderLight,
+    opacity: 0.85,
   },
   mainTouchable: {
     flex: 1,
@@ -116,40 +122,45 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   titleText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: COLORS.text,
-    marginBottom: 4,
+    letterSpacing: -0.2,
+    marginBottom: 3,
   },
   titleTextCompleted: {
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     textDecorationLine: 'line-through',
   },
   metaText: {
     fontSize: 12,
     color: COLORS.textSecondary,
+    fontWeight: '500',
+  },
+  metaTextCompleted: {
+    color: COLORS.textMuted,
   },
   checkbox: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxUnchecked: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
     backgroundColor: COLORS.card,
   },
   checkboxChecked: {
     backgroundColor: COLORS.primary,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: COLORS.primary,
   },
   checkmarkText: {
     color: COLORS.white,
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 15,
+    fontWeight: '800',
     marginTop: -1,
   },
   deleteButton: {
@@ -159,10 +170,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
+    marginLeft: 8,
   },
   deleteButtonText: {
-    fontSize: 12,
+    fontSize: 11,
     color: COLORS.textMuted,
     fontWeight: '700',
   },

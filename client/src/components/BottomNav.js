@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Platform } from 'react-native';
 import { COLORS } from '../constants/theme';
 
 export default function BottomNav({ activeTab = 'home', onSelectTab }) {
@@ -12,7 +12,6 @@ export default function BottomNav({ activeTab = 'home', onSelectTab }) {
   return (
     <View style={styles.navBar}>
       {tabs.map((tab) => {
-        // Support matching either 'history' or 'progress' as active
         const isActive =
           activeTab === tab.key ||
           (tab.key === 'history' && activeTab === 'progress');
@@ -54,34 +53,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.card,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.borderLight,
     paddingTop: 8,
-    paddingBottom: 20, // Extra padding for safe home indicator
+    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 8,
   },
   tabButton: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   iconWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   iconWrapperActive: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.primaryMuted,
+    borderWidth: 1,
+    borderColor: COLORS.primaryLight,
   },
   iconText: {
     fontSize: 18,
   },
   tabLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: COLORS.textMuted,
+    letterSpacing: -0.1,
   },
   tabLabelActive: {
     color: COLORS.primaryDark,
