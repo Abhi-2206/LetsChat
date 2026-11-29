@@ -1,17 +1,93 @@
+/**
+ * App.js — MiniChat root component.
+ *
+ * Auth flow:
+ *   isLoading  → SplashScreen (restoring session from AsyncStorage)
+ *   user=null  → LoginScreen / RegisterScreen
+ *   user≠null  → Full chat dashboard (Chats | Contacts | Profile)
+ */
+
 import React, { useState } from 'react';
-import { StyleSheet, View, SafeAreaView, Platform, StatusBar as RNStatusBar } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  SafeAreaView,
+  Platform,
+  StatusBar as RNStatusBar,
+  ActivityIndicator,
+  Text,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+
 import { COLORS } from './src/constants/theme';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+
+// Auth screens
+import LoginScreen from './src/screens/LoginScreen';
+import RegisterScreen from './src/screens/RegisterScreen';
+
+// App screens
 import DashboardScreen from './src/screens/DashboardScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import BottomNav from './src/components/BottomNav';
+
 import { SAMPLE_CONVERSATIONS } from './src/data/conversations';
 
-export default function App() {
+// ─── Splash / loading state ──────────────────────────────────────────────────
+function SplashScreen() {
+  return (
+    <View style={splashStyles.container}>
+      <Text style={splashStyles.icon}>💬</Text>
+      <Text style={splashStyles.title}>MiniChat</Text>
+      <ActivityIndicator
+        color={COLORS.primaryLight}
+        size="large"
+        style={{ marginTop: 32 }}
+      />
+    </View>
+  );
+}
+
+const splashStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  icon: { fontSize: 56, marginBottom: 12 },
+  title: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: COLORS.white,
+    letterSpacing: -0.8,
+  },
+});
+
+// ─── Auth navigator (Login ↔ Register) ──────────────────────────────────────
+function AuthNavigator() {
+  const [authScreen, setAuthScreen] = useState('login');
+
+  if (authScreen === 'register') {
+    return (
+      <RegisterScreen
+        onGoToLogin={() => setAuthScreen('login')}
+      />
+    );
+  }
+
+  return (
+    <LoginScreen
+      onGoToRegister={() => setAuthScreen('register')}
+    />
+  );
+}
+
+// ─── Main app navigator (after login) ───────────────────────────────────────
+function AppNavigator() {
   const [activeTab, setActiveTab] = useState('chats');
 
-  // Compute total unread messages count for bottom navigation badge
   const totalUnread = SAMPLE_CONVERSATIONS.reduce(
     (acc, curr) => acc + (curr.unreadCount || 0),
     0
@@ -38,19 +114,39 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" backgroundColor={COLORS.card} />
-      <View style={styles.container}>
-        {/* Main Messenger Content Area */}
-        <View style={styles.mainContent}>{renderContent()}</View>
+    <View style={appStyles.container}>
+      <View style={appStyles.mainContent}>{renderContent()}</View>
+      <BottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        totalUnread={totalUnread}
+      />
+    </View>
+  );
+}
 
-        {/* Bottom Navigation Bar: Chats, Contacts, Profile */}
-        <BottomNav
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          totalUnread={totalUnread}
-        />
-      </View>
+const appStyles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.background },
+  mainContent: { flex: 1 },
+});
+
+// ─── Root — reads auth state and routes accordingly ──────────────────────────
+function RootNavigator() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <SplashScreen />;
+  if (!user)     return <AuthNavigator />;
+  return         <AppNavigator />;
+}
+
+// ─── App entry point — wraps everything in AuthProvider ──────────────────────
+export default function App() {
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="auto" />
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </SafeAreaView>
   );
 }
@@ -58,14 +154,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.card,
+    backgroundColor: COLORS.primary,          // visible behind the splash
     paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  mainContent: {
-    flex: 1,
   },
 });

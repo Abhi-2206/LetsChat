@@ -11,14 +11,38 @@ import {
 import { COLORS } from '../constants/theme';
 import Avatar from '../components/Avatar';
 import { CURRENT_USER } from '../data/conversations';
+import { useAuth } from '../context/AuthContext';
 
 export default function ProfileScreen({ onBackToChats }) {
+  const { user, logout } = useAuth();
+
+  // Use logged-in user's name/initials if available, fall back to sample data
+  const displayName = user?.fullName || CURRENT_USER.name;
+  const displayHandle = user?.email ? `@${user.email.split('@')[0]}` : CURRENT_USER.handle;
+  const displayInitials = user?.avatarInitials || CURRENT_USER.avatarInitials;
+
   const handleSettingPress = (title) => {
     const msg = `${title} settings will be configurable in future updates.`;
     if (Platform.OS === 'web') {
       window.alert(msg);
     } else {
       Alert.alert(title, msg, [{ text: 'OK' }]);
+    }
+  };
+
+  const handleLogout = () => {
+    const doLogout = () => logout();
+    if (Platform.OS === 'web') {
+      if (window.confirm('Sign out of MiniChat?')) doLogout();
+    } else {
+      Alert.alert(
+        'Sign Out',
+        'Are you sure you want to sign out of MiniChat?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign Out', style: 'destructive', onPress: doLogout },
+        ]
+      );
     }
   };
 
@@ -45,7 +69,7 @@ export default function ProfileScreen({ onBackToChats }) {
         <View style={styles.userCard}>
           <View style={styles.avatarContainer}>
             <Avatar
-              initials={CURRENT_USER.avatarInitials}
+              initials={displayInitials}
               size={84}
               backgroundColor={CURRENT_USER.avatarBg}
               textColor={COLORS.white}
@@ -53,8 +77,8 @@ export default function ProfileScreen({ onBackToChats }) {
               showStatus={true}
             />
           </View>
-          <Text style={styles.userName}>{CURRENT_USER.name}</Text>
-          <Text style={styles.userHandle}>{CURRENT_USER.handle}</Text>
+          <Text style={styles.userName}>{displayName}</Text>
+          <Text style={styles.userHandle}>{displayHandle}</Text>
           <Text style={styles.userBio}>{CURRENT_USER.bio}</Text>
 
           {/* Quick Stats Row */}
@@ -113,6 +137,15 @@ export default function ProfileScreen({ onBackToChats }) {
             <Text style={styles.backButtonText}>← Back to Chats</Text>
           </TouchableOpacity>
         )}
+
+        {/* Logout Button */}
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.logoutButtonText}>🚪  Sign Out</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
@@ -268,10 +301,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.primary,
+    marginBottom: 12,
   },
   backButtonText: {
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.primaryDark,
+  },
+  logoutButton: {
+    backgroundColor: COLORS.dangerLight,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+    marginBottom: 8,
+  },
+  logoutButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.danger,
   },
 });
