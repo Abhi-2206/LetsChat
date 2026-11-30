@@ -37,7 +37,7 @@ function formatCreationDate(dateString) {
   }
 }
 
-export default function ProfileScreen({ onBackToChats }) {
+export default function ProfileScreen({ navigation, onBackToChats }) {
   const { user, logout, updateProfile } = useAuth();
 
   // Active user data with fallback to sample defaults
@@ -69,6 +69,10 @@ export default function ProfileScreen({ onBackToChats }) {
 
   // Open Edit Mode
   const handleOpenEdit = () => {
+    if (navigation?.navigate) {
+      navigation.navigate('EditProfile');
+      return;
+    }
     setNameInput(displayName);
     setUsernameInput(displayUsername);
     setEmailInput(displayEmail);

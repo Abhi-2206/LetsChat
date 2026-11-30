@@ -1,12 +1,14 @@
 /**
- * messageStorage.js — Reusable local storage utility for MiniChat messages & conversations.
+ * messageStorage.js — Reusable local storage utility for MiniChat messages, conversations, and drafts.
  *
  * Uses AsyncStorage to persist:
  *  1. Separate message histories per conversation/contact.
- *  2. Updated conversations list (with latest message & timestamp).
+ *  2. Message lifecycle states (sending, sent, failed) and image attachments.
+ *  3. Updated conversations list (with latest message preview, timestamp, status).
+ *  4. In-progress message drafts per conversation.
  *
- * Handles storage errors safely with in-memory fallbacks and guarantees
- * chronological message ordering.
+ * Handles storage errors safely with in-memory fallbacks, prevents message duplication,
+ * and guarantees strict chronological ordering.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,6 +22,7 @@ const storage = AsyncStorage?.default || AsyncStorage;
 export const STORAGE_KEYS = {
   CONVERSATIONS: 'minichat_conversations_v2',
   MESSAGES: 'minichat_messages_v2',
+  DRAFTS: 'minichat_drafts_v1',
 };
 
 // ─── Chronological Sorting Helper ───────────────────────────────────────────
@@ -41,13 +44,12 @@ export function formatMessageTime(date = new Date()) {
 // ─── Load Conversations ─────────────────────────────────────────────────────
 /**
  * Loads conversations from AsyncStorage.
- * Falls back to SAMPLE_CONVERSATIONS if empty or on storage error.
+ * Falls back to SAMPLE_CONVERSATIONS if empty or on storage corruption.
  */
 export async function loadConversationsFromStorage() {
   try {
     const raw = await storage.getItem(STORAGE_KEYS.CONVERSATIONS);
     if (!raw) {
-      // Seed default sample conversations
       await saveConversationsToStorage(SAMPLE_CONVERSATIONS);
       return SAMPLE_CONVERSATIONS;
     }
@@ -56,7 +58,7 @@ export async function loadConversationsFromStorage() {
       ? parsed
       : SAMPLE_CONVERSATIONS;
   } catch (error) {
-    console.warn('[messageStorage] Error loading conversations:', error);
+    console.warn('[messageStorage] Error or corrupt data loading conversations:', error);
     return SAMPLE_CONVERSATIONS;
   }
 }
@@ -80,28 +82,32 @@ export async function saveConversationsToStorage(conversations) {
 // ─── Load Messages ──────────────────────────────────────────────────────────
 /**
  * Loads the dictionary of messages { [conversationId]: Message[] } from AsyncStorage.
- * Falls back to INITIAL_MESSAGES_BY_CONVERSATION on initial run or error.
+ * Falls back to INITIAL_MESSAGES_BY_CONVERSATION on initial run or storage error.
  */
 export async function loadMessagesFromStorage() {
   try {
     const raw = await storage.getItem(STORAGE_KEYS.MESSAGES);
     if (!raw) {
-      // Seed initial sample message threads
       await saveMessagesToStorage(INITIAL_MESSAGES_BY_CONVERSATION);
       return INITIAL_MESSAGES_BY_CONVERSATION;
     }
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      // Ensure all loaded conversation threads are sorted chronologically
       const sortedMap = {};
       Object.keys(parsed).forEach((convId) => {
-        sortedMap[convId] = sortMessagesChronologically(parsed[convId] || []);
+        const thread = parsed[convId] || [];
+        // Ensure all loaded messages have a valid status field
+        const normalized = thread.map((msg) => ({
+          ...msg,
+          status: msg.status || 'sent',
+        }));
+        sortedMap[convId] = sortMessagesChronologically(normalized);
       });
       return sortedMap;
     }
     return INITIAL_MESSAGES_BY_CONVERSATION;
   } catch (error) {
-    console.warn('[messageStorage] Error loading messages:', error);
+    console.warn('[messageStorage] Error or corrupt data loading messages:', error);
     return INITIAL_MESSAGES_BY_CONVERSATION;
   }
 }
@@ -124,14 +130,15 @@ export async function saveMessagesToStorage(messagesMap) {
 
 // ─── Append Message & Update Conversation ───────────────────────────────────
 /**
- * Adds a new message to a specific conversation, keeps messages sorted,
- * updates the conversation's last message & timestamp, and saves to AsyncStorage.
+ * Adds a new message to a specific conversation, prevents duplicate messages,
+ * sets lifecycle status, updates the conversation's last message & timestamp,
+ * and saves to AsyncStorage.
  *
  * @param {string} conversationId
- * @param {object} messageData - { text, senderId, senderName? }
+ * @param {object} messageData - { text, imageUri, senderId, status, id, createdAt, timestamp }
  * @param {object} currentMessagesMap - current state of all messages
  * @param {Array} currentConversations - current state of conversations list
- * @returns {Promise<{ updatedMessagesMap, updatedConversations, newMessage }>}
+ * @returns {Promise<{ updatedMessagesMap, updatedConversations, newMessage } | null>}
  */
 export async function appendMessageAndSave({
   conversationId,
@@ -141,48 +148,64 @@ export async function appendMessageAndSave({
 }) {
   try {
     const trimmedText = (messageData.text || '').trim();
-    if (!trimmedText) return null;
+    const imageUri = messageData.imageUri || null;
+
+    // A message must contain either text or an image
+    if (!trimmedText && !imageUri) return null;
 
     const now = new Date();
     const timeFormatted = messageData.timestamp || formatMessageTime(now);
     const createdAt = messageData.createdAt || now.getTime();
+    const messageId =
+      messageData.id ||
+      `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
     const newMessage = {
-      id:
-        messageData.id ||
-        `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: messageId,
       conversationId,
       text: trimmedText,
+      imageUri,
       senderId: messageData.senderId || 'me',
+      status: messageData.status || 'sent',
       timestamp: timeFormatted,
       createdAt,
     };
 
-    // 1. Append message to the specific conversation thread & sort chronologically
+    // 1. Prevent duplicate messages by ID
     const existingMessages = currentMessagesMap[conversationId] || [];
-    const updatedThread = sortMessagesChronologically([
-      ...existingMessages,
-      newMessage,
-    ]);
+    const existsIndex = existingMessages.findIndex((m) => m.id === messageId);
+
+    let updatedThread;
+    if (existsIndex !== -1) {
+      updatedThread = [...existingMessages];
+      updatedThread[existsIndex] = newMessage;
+    } else {
+      updatedThread = [...existingMessages, newMessage];
+    }
+
+    updatedThread = sortMessagesChronologically(updatedThread);
 
     const updatedMessagesMap = {
       ...currentMessagesMap,
       [conversationId]: updatedThread,
     };
 
-    // 2. Update latest message and timestamp in the conversations list
+    // 2. Determine display text for last message preview
+    const previewText = imageUri && !trimmedText ? '📷 Photo' : trimmedText;
+
+    // 3. Update conversation preview and timestamp
     const updatedConversations = currentConversations.map((conv) => {
       if (conv.id === conversationId) {
         return {
           ...conv,
-          lastMessage: trimmedText,
+          lastMessage: previewText,
           timestamp: timeFormatted,
         };
       }
       return conv;
     });
 
-    // 3. Persist both to AsyncStorage in parallel
+    // 4. Persist to storage
     await Promise.all([
       saveMessagesToStorage(updatedMessagesMap),
       saveConversationsToStorage(updatedConversations),
@@ -199,17 +222,81 @@ export async function appendMessageAndSave({
   }
 }
 
+// ─── Retry Failed Message ───────────────────────────────────────────────────
+/**
+ * Retries sending a previously failed message by updating its status to 'sent'
+ * and persisting to AsyncStorage.
+ *
+ * @param {string} conversationId
+ * @param {string} messageId
+ * @param {object} currentMessagesMap
+ * @param {Array} currentConversations
+ * @returns {Promise<{ updatedMessagesMap, updatedConversations, retriedMessage } | null>}
+ */
+export async function retryMessageAndSave({
+  conversationId,
+  messageId,
+  currentMessagesMap = {},
+  currentConversations = [],
+}) {
+  try {
+    const thread = currentMessagesMap[conversationId] || [];
+    const messageIndex = thread.findIndex((msg) => msg.id === messageId);
+    if (messageIndex === -1) return null;
+
+    const targetMessage = thread[messageIndex];
+    const retriedMessage = {
+      ...targetMessage,
+      status: 'sent',
+    };
+
+    const updatedThread = [...thread];
+    updatedThread[messageIndex] = retriedMessage;
+
+    const updatedMessagesMap = {
+      ...currentMessagesMap,
+      [conversationId]: updatedThread,
+    };
+
+    // Update conversation's last message if this was the latest
+    const latestMessage = updatedThread[updatedThread.length - 1];
+    let updatedConversations = currentConversations;
+    if (latestMessage && latestMessage.id === messageId) {
+      const previewText =
+        retriedMessage.imageUri && !retriedMessage.text
+          ? '📷 Photo'
+          : retriedMessage.text;
+      updatedConversations = currentConversations.map((conv) => {
+        if (conv.id === conversationId) {
+          return {
+            ...conv,
+            lastMessage: previewText,
+          };
+        }
+        return conv;
+      });
+    }
+
+    await Promise.all([
+      saveMessagesToStorage(updatedMessagesMap),
+      saveConversationsToStorage(updatedConversations),
+    ]);
+
+    return {
+      updatedMessagesMap,
+      updatedConversations,
+      retriedMessage,
+    };
+  } catch (error) {
+    console.warn('[messageStorage] Error in retryMessageAndSave:', error);
+    return null;
+  }
+}
+
 // ─── Edit Message & Update Conversation ─────────────────────────────────────
 /**
  * Edits an existing message's text, marks it as edited, updates conversation
  * lastMessage if needed, and saves to AsyncStorage.
- *
- * @param {string} conversationId
- * @param {string} messageId
- * @param {string} newText
- * @param {object} currentMessagesMap
- * @param {Array} currentConversations
- * @returns {Promise<{ updatedMessagesMap, updatedConversations, updatedMessage } | null>}
  */
 export async function editMessageAndSave({
   conversationId,
@@ -227,7 +314,6 @@ export async function editMessageAndSave({
     if (messageIndex === -1) return null;
 
     const targetMessage = thread[messageIndex];
-    // Rule: Only sent messages can be edited
     if (targetMessage.senderId !== 'me') {
       return null;
     }
@@ -247,7 +333,6 @@ export async function editMessageAndSave({
       [conversationId]: updatedThread,
     };
 
-    // If edited message is the latest message, update conversation's lastMessage
     const latestMessage = updatedThread[updatedThread.length - 1];
     let updatedConversations = currentConversations;
     if (latestMessage && latestMessage.id === messageId) {
@@ -283,12 +368,6 @@ export async function editMessageAndSave({
  * Deletes an existing message from a conversation thread, updates conversation
  * lastMessage & timestamp with the new latest message (or empty state if none left),
  * and saves to AsyncStorage.
- *
- * @param {string} conversationId
- * @param {string} messageId
- * @param {object} currentMessagesMap
- * @param {Array} currentConversations
- * @returns {Promise<{ updatedMessagesMap, updatedConversations } | null>}
  */
 export async function deleteMessageAndSave({
   conversationId,
@@ -302,7 +381,6 @@ export async function deleteMessageAndSave({
     if (messageIndex === -1) return null;
 
     const targetMessage = thread[messageIndex];
-    // Rule: Only sent messages can be deleted
     if (targetMessage.senderId !== 'me') {
       return null;
     }
@@ -313,16 +391,25 @@ export async function deleteMessageAndSave({
       [conversationId]: updatedThread,
     };
 
-    // Find new latest message in the thread
     const newLatestMessage =
       updatedThread.length > 0 ? updatedThread[updatedThread.length - 1] : null;
+
+    let previewText = 'No messages yet';
+    let previewTime = '';
+    if (newLatestMessage) {
+      previewText =
+        newLatestMessage.imageUri && !newLatestMessage.text
+          ? '📷 Photo'
+          : newLatestMessage.text;
+      previewTime = newLatestMessage.timestamp;
+    }
 
     const updatedConversations = currentConversations.map((conv) => {
       if (conv.id === conversationId) {
         return {
           ...conv,
-          lastMessage: newLatestMessage ? newLatestMessage.text : 'No messages yet',
-          timestamp: newLatestMessage ? newLatestMessage.timestamp : '',
+          lastMessage: previewText,
+          timestamp: previewTime,
         };
       }
       return conv;
@@ -344,13 +431,6 @@ export async function deleteMessageAndSave({
 }
 
 // ─── Search Messages Helper ─────────────────────────────────────────────────
-/**
- * Searches messages within a conversation matching a keyword.
- *
- * @param {Array} messages
- * @param {string} query
- * @returns {Array} matching messages
- */
 export function searchMessages(messages = [], query = '') {
   const trimmed = (query || '').trim().toLowerCase();
   if (!trimmed) return [];
@@ -359,12 +439,66 @@ export function searchMessages(messages = [], query = '') {
   );
 }
 
+// ─── Draft Management ───────────────────────────────────────────────────────
+/**
+ * Saves an unsent message draft for a conversation.
+ */
+export async function saveDraftToStorage(conversationId, text) {
+  try {
+    if (!conversationId) return;
+    const raw = await storage.getItem(STORAGE_KEYS.DRAFTS);
+    const drafts = raw ? JSON.parse(raw) : {};
+    if (text && text.trim()) {
+      drafts[conversationId] = text;
+    } else {
+      delete drafts[conversationId];
+    }
+    await storage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(drafts));
+  } catch (error) {
+    console.warn('[messageStorage] Error saving draft:', error);
+  }
+}
+
+/**
+ * Loads a saved draft for a conversation.
+ */
+export async function loadDraftFromStorage(conversationId) {
+  try {
+    if (!conversationId) return '';
+    const raw = await storage.getItem(STORAGE_KEYS.DRAFTS);
+    if (!raw) return '';
+    const drafts = JSON.parse(raw);
+    return (drafts && drafts[conversationId]) || '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Clears an unsent draft for a conversation.
+ */
+export async function clearDraftFromStorage(conversationId) {
+  try {
+    if (!conversationId) return;
+    const raw = await storage.getItem(STORAGE_KEYS.DRAFTS);
+    if (!raw) return;
+    const drafts = JSON.parse(raw);
+    if (drafts && drafts[conversationId]) {
+      delete drafts[conversationId];
+      await storage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(drafts));
+    }
+  } catch (error) {
+    console.warn('[messageStorage] Error clearing draft:', error);
+  }
+}
+
 // ─── Clear All Chat Data (for testing or reset) ─────────────────────────────
 export async function clearChatStorage() {
   try {
     await storage.multiRemove([
       STORAGE_KEYS.CONVERSATIONS,
       STORAGE_KEYS.MESSAGES,
+      STORAGE_KEYS.DRAFTS,
     ]);
   } catch (error) {
     console.warn('[messageStorage] Error clearing storage:', error);

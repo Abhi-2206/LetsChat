@@ -19,7 +19,11 @@ import { SAMPLE_CONVERSATIONS, CURRENT_USER } from '../data/conversations';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
 
-export default function DashboardScreen({ onNavigateToTab, onSelectConversation }) {
+export default function DashboardScreen({
+  navigation,
+  onNavigateToTab,
+  onSelectConversation,
+}) {
   const { user } = useAuth();
   const { conversations } = useChat();
 
@@ -63,12 +67,20 @@ export default function DashboardScreen({ onNavigateToTab, onSelectConversation 
   }, [conversations]);
 
   const handleSelectConversation = (conv) => {
+    if (navigation?.navigate) {
+      navigation.navigate('Chat', { conversation: conv });
+      return;
+    }
     if (onSelectConversation) {
       onSelectConversation(conv);
     }
   };
 
   const handleNewChat = () => {
+    if (navigation?.navigate) {
+      navigation.navigate('Contacts');
+      return;
+    }
     if (onNavigateToTab) {
       onNavigateToTab('contacts');
     }
@@ -81,7 +93,13 @@ export default function DashboardScreen({ onNavigateToTab, onSelectConversation 
         title="MiniChat"
         subtitle={`${onlineUsers.length} friends online`}
         currentUser={activeUser}
-        onPressProfile={() => onNavigateToTab && onNavigateToTab('profile')}
+        onPressProfile={() => {
+          if (navigation?.navigate) {
+            navigation.navigate('Profile');
+          } else if (onNavigateToTab) {
+            onNavigateToTab('profile');
+          }
+        }}
         onPressNewChat={handleNewChat}
       />
 

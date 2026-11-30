@@ -37,7 +37,7 @@ function validate(username, password) {
   return errors;
 }
 
-export default function LoginScreen({ onGoToRegister }) {
+export default function LoginScreen({ navigation, onGoToRegister }) {
   const { login } = useAuth();
 
   const [username, setUsername] = useState('');
@@ -164,7 +164,13 @@ export default function LoginScreen({ onGoToRegister }) {
           {/* Link to Register */}
           <TouchableOpacity
             style={styles.secondaryButton}
-            onPress={onGoToRegister}
+            onPress={() => {
+              if (navigation?.navigate) {
+                navigation.navigate('Register');
+              } else if (onGoToRegister) {
+                onGoToRegister();
+              }
+            }}
             activeOpacity={0.7}
           >
             <Text style={styles.secondaryButtonText}>

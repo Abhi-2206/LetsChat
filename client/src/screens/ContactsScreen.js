@@ -23,9 +23,11 @@ import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
 import { getRegisteredContacts } from '../utils/authStorage';
 import { useAuth } from '../context/AuthContext';
+import { useChat } from '../context/ChatContext';
 
-export default function ContactsScreen({ onStartChatWith }) {
+export default function ContactsScreen({ navigation, onStartChatWith }) {
   const { user } = useAuth();
+  const { getOrCreateConversation } = useChat();
   const [contacts, setContacts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -72,9 +74,12 @@ export default function ContactsScreen({ onStartChatWith }) {
     });
   }, [contacts, searchQuery]);
 
-  const handlePressContact = (contact) => {
+  const handlePressContact = async (contact) => {
     if (onStartChatWith) {
       onStartChatWith(contact);
+    } else if (navigation?.navigate) {
+      const conv = await getOrCreateConversation(contact);
+      navigation.navigate('Chat', { conversation: conv });
     }
   };
 

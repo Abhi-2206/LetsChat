@@ -11,20 +11,42 @@ import {
   SafeAreaView,
   Alert,
   Modal,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as ImagePicker from 'expo-image-picker';
 import { COLORS } from '../constants/theme';
 import Avatar from '../components/Avatar';
 import { useChat } from '../context/ChatContext';
+import { saveImageToPersistentStorage } from '../utils/mediaStorage';
+import { setActiveViewingConversation } from '../utils/notificationService';
 
-export default function ChatScreen({ conversation, onBack }) {
-  const { getMessages, sendMessage, editMessage, deleteMessage, markAsRead } =
-    useChat();
+export default function ChatScreen({
+  route,
+  navigation,
+  conversation: propConversation,
+  onBack: propOnBack,
+}) {
+  const conversation = route?.params?.conversation || propConversation;
+  const conversationId = conversation?.id;
+
+  const {
+    getMessages,
+    sendMessage,
+    sendImageMessage,
+    retryMessage,
+    editMessage,
+    deleteMessage,
+    markAsRead,
+    saveDraft,
+    getDraft,
+    clearDraft,
+  } = useChat();
 
   const [inputText, setInputText] = useState('');
   const flatListRef = useRef(null);
 
-  const conversationId = conversation.id;
   const messages = getMessages(conversationId);
 
   // ─── Search State ──────────────────────────────────────────────────────────
@@ -41,12 +63,46 @@ export default function ChatScreen({ conversation, onBack }) {
   const [editingMessage, setEditingMessage] = useState(null);
   const [editText, setEditText] = useState('');
 
-  // Mark messages as read when opening conversation
+  // ─── Image Sharing & Preview State ─────────────────────────────────────────
+  const [selectedImageUri, setSelectedImageUri] = useState(null);
+  const [imageCaption, setImageCaption] = useState('');
+  const [imagePreviewVisible, setImagePreviewVisible] = useState(false);
+  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [imageErrors, setImageErrors] = useState({});
+
+  // ─── Notification Active Conversation Tracking ─────────────────────────────
   useEffect(() => {
     if (conversationId) {
+      setActiveViewingConversation(conversationId);
       markAsRead(conversationId);
     }
+    return () => {
+      setActiveViewingConversation(null);
+    };
   }, [conversationId]);
+
+  // ─── Draft Management: Load & Save ─────────────────────────────────────────
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      if (conversationId) {
+        const draft = await getDraft(conversationId);
+        if (isMounted && draft) {
+          setInputText(draft);
+        }
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, [conversationId]);
+
+  const handleInputChange = (text) => {
+    setInputText(text);
+    if (conversationId) {
+      saveDraft(conversationId, text);
+    }
+  };
 
   // Scroll to bottom whenever messages update (if not currently searching)
   useEffect(() => {
@@ -62,24 +118,97 @@ export default function ChatScreen({ conversation, onBack }) {
   const searchResults = useMemo(() => {
     const trimmed = searchQuery.trim().toLowerCase();
     if (!trimmed) return [];
-    return messages.filter((m) => (m.text || '').toLowerCase().includes(trimmed));
+    return messages.filter((m) =>
+      (m.text || '').toLowerCase().includes(trimmed)
+    );
   }, [messages, searchQuery]);
+
+  const handleBack = () => {
+    if (navigation?.goBack) {
+      navigation.goBack();
+    } else if (propOnBack) {
+      propOnBack();
+    }
+  };
 
   // Send message
   const handleSend = () => {
     if (!inputText.trim()) return;
 
-    sendMessage(conversationId, inputText);
+    const textToSend = inputText.trim();
+    sendMessage(conversationId, textToSend);
     setInputText('');
+    clearDraft(conversationId);
 
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
     }, 80);
   };
 
+  // ─── Image Selection & Permission ─────────────────────────────────────────
+  const handlePickImage = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        const msg =
+          'Media Library permission is required to send images from your photo gallery. Please enable it in device settings.';
+        if (Platform.OS === 'web') {
+          window.alert(msg);
+        } else {
+          Alert.alert('Permission Needed', msg, [{ text: 'OK' }]);
+        }
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedImageUri(result.assets[0].uri);
+        setImageCaption('');
+        setImagePreviewVisible(true);
+      }
+    } catch (err) {
+      console.warn('Error launching image picker:', err);
+      Alert.alert('Error', 'Unable to open photo gallery. Please try again.');
+    }
+  };
+
+  const handleSendImage = async () => {
+    if (!selectedImageUri) return;
+    setIsSavingImage(true);
+
+    try {
+      const persistentUri = await saveImageToPersistentStorage(
+        selectedImageUri
+      );
+      await sendImageMessage(
+        conversationId,
+        persistentUri,
+        imageCaption.trim()
+      );
+      setImagePreviewVisible(false);
+      setSelectedImageUri(null);
+      setImageCaption('');
+    } catch (err) {
+      console.warn('Error sending image:', err);
+      Alert.alert('Error', 'Failed to save and send photo. Please try again.');
+    } finally {
+      setIsSavingImage(false);
+    }
+  };
+
+  const handleRetryMessage = async (message) => {
+    await retryMessage(conversationId, message.id);
+  };
+
   // Demo audio/video call
   const handleCall = (type) => {
-    const msg = `${type} calling ${conversation.name}... (Demo mode)`;
+    const msg = `${type} calling ${conversation?.name}... (Demo mode)`;
     if (Platform.OS === 'web') {
       window.alert(msg);
     } else {
@@ -201,6 +330,8 @@ export default function ChatScreen({ conversation, onBack }) {
   const renderMessageItem = ({ item }) => {
     const isMe = item.senderId === 'me';
     const isHighlighted = item.id === highlightedMessageId;
+    const isFailed = item.status === 'failed';
+    const isSending = item.status === 'sending';
 
     return (
       <View
@@ -217,17 +348,41 @@ export default function ChatScreen({ conversation, onBack }) {
             styles.messageBubble,
             isMe ? styles.bubbleMe : styles.bubbleOther,
             isHighlighted && styles.bubbleHighlighted,
+            isFailed && styles.bubbleFailed,
           ]}
         >
-          <Text
-            style={[
-              styles.messageText,
-              isMe ? styles.messageTextMe : styles.messageTextOther,
-            ]}
-          >
-            {item.text}
-          </Text>
+          {/* Image message attachment */}
+          {item.imageUri ? (
+            <View style={styles.bubbleImageContainer}>
+              <Image
+                source={{ uri: item.imageUri }}
+                style={styles.bubbleImage}
+                resizeMode="cover"
+                onError={() => {
+                  setImageErrors((prev) => ({ ...prev, [item.id]: true }));
+                }}
+              />
+              {imageErrors[item.id] && (
+                <View style={styles.imageErrorFallback}>
+                  <Text style={styles.imageErrorText}>📷 Photo unavailable</Text>
+                </View>
+              )}
+            </View>
+          ) : null}
 
+          {/* Text content if present */}
+          {item.text ? (
+            <Text
+              style={[
+                styles.messageText,
+                isMe ? styles.messageTextMe : styles.messageTextOther,
+              ]}
+            >
+              {item.text}
+            </Text>
+          ) : null}
+
+          {/* Metadata row: edited tag, timestamp, and message lifecycle status */}
           <View style={styles.messageMetaRow}>
             {item.isEdited && (
               <Text
@@ -249,6 +404,25 @@ export default function ChatScreen({ conversation, onBack }) {
             >
               {item.timestamp}
             </Text>
+
+            {/* Outgoing Message Status Indicators */}
+            {isMe && (
+              <View style={styles.statusIndicatorWrapper}>
+                {isSending ? (
+                  <Text style={styles.statusSendingText}> 🕒</Text>
+                ) : isFailed ? (
+                  <TouchableOpacity
+                    onPress={() => handleRetryMessage(item)}
+                    style={styles.retryBadge}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.statusFailedText}> ⚠️ Retry</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.statusSentText}> ✓✓</Text>
+                )}
+              </View>
+            )}
           </View>
 
           {/* Emoji Reactions display if present */}
@@ -284,7 +458,7 @@ export default function ChatScreen({ conversation, onBack }) {
           <View style={styles.header}>
             <TouchableOpacity
               style={styles.backButton}
-              onPress={onBack}
+              onPress={handleBack}
               activeOpacity={0.7}
               accessibilityLabel="Back to chat list"
             >
@@ -293,25 +467,25 @@ export default function ChatScreen({ conversation, onBack }) {
 
             <View style={styles.headerAvatarWrapper}>
               <Avatar
-                initials={conversation.avatarInitials}
+                initials={conversation?.avatarInitials}
                 size={42}
-                backgroundColor={conversation.avatarBg}
-                textColor={conversation.avatarColor}
-                isOnline={conversation.isOnline}
+                backgroundColor={conversation?.avatarBg}
+                textColor={conversation?.avatarColor}
+                isOnline={conversation?.isOnline}
                 showStatus={true}
               />
             </View>
 
             <View style={styles.headerInfo}>
               <Text style={styles.headerName} numberOfLines={1}>
-                {conversation.name}
+                {conversation?.name}
               </Text>
               <View style={styles.statusRow}>
-                {conversation.isOnline && <View style={styles.onlineDot} />}
+                {conversation?.isOnline && <View style={styles.onlineDot} />}
                 <Text style={styles.statusText}>
-                  {conversation.isOnline
+                  {conversation?.isOnline
                     ? 'Active now'
-                    : conversation.lastSeen || 'Offline'}
+                    : conversation?.lastSeen || 'Offline'}
                 </Text>
               </View>
             </View>
@@ -424,7 +598,7 @@ export default function ChatScreen({ conversation, onBack }) {
                     >
                       <View style={styles.searchResultTopRow}>
                         <Text style={styles.searchResultSender}>
-                          {isMe ? 'You' : conversation.name}
+                          {isMe ? 'You' : conversation?.name}
                         </Text>
                         <View style={styles.searchResultMeta}>
                           {item.isEdited && (
@@ -438,7 +612,7 @@ export default function ChatScreen({ conversation, onBack }) {
                         </View>
                       </View>
                       <Text style={styles.searchResultText} numberOfLines={2}>
-                        {item.text}
+                        {item.imageUri ? `📷 Photo ${item.text ? `— ${item.text}` : ''}` : item.text}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -474,18 +648,17 @@ export default function ChatScreen({ conversation, onBack }) {
             <View style={styles.emptyContainer}>
               <View style={styles.emptyAvatar}>
                 <Avatar
-                  initials={conversation.avatarInitials}
+                  initials={conversation?.avatarInitials}
                   size={64}
-                  backgroundColor={conversation.avatarBg}
-                  textColor={conversation.avatarColor}
+                  backgroundColor={conversation?.avatarBg}
+                  textColor={conversation?.avatarColor}
                 />
               </View>
               <Text style={styles.emptyTitle}>
-                Chat with {conversation.name}
+                Chat with {conversation?.name}
               </Text>
               <Text style={styles.emptySubtitle}>
-                No messages yet. Send a friendly message or say hi to get the
-                conversation started! 👋
+                No messages yet. Send a friendly message, share a photo, or say hi! 👋
               </Text>
             </View>
           }
@@ -493,12 +666,22 @@ export default function ChatScreen({ conversation, onBack }) {
 
         {/* ── 3. Bottom Message Input Bar ──────────────────────────────── */}
         <View style={styles.inputContainer}>
+          {/* Gallery image picker button */}
+          <TouchableOpacity
+            style={styles.attachButton}
+            onPress={handlePickImage}
+            activeOpacity={0.7}
+            accessibilityLabel="Send an image from gallery"
+          >
+            <Text style={styles.attachButtonIcon}>📷</Text>
+          </TouchableOpacity>
+
           <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
               value={inputText}
-              onChangeText={setInputText}
-              placeholder={`Message ${conversation.name.split(' ')[0]}...`}
+              onChangeText={handleInputChange}
+              placeholder={`Message ${conversation?.name?.split(' ')[0] || ''}...`}
               placeholderTextColor={COLORS.textMuted}
               multiline={false}
               returnKeyType="send"
@@ -520,7 +703,78 @@ export default function ChatScreen({ conversation, onBack }) {
           </TouchableOpacity>
         </View>
 
-        {/* ── 4. Message Options Context Menu Modal ──────────────────────── */}
+        {/* ── 4. Image Preview & Caption Modal ───────────────────────────── */}
+        <Modal
+          visible={imagePreviewVisible}
+          transparent={false}
+          animationType="slide"
+          onRequestClose={() => {
+            if (!isSavingImage) {
+              setImagePreviewVisible(false);
+              setSelectedImageUri(null);
+            }
+          }}
+        >
+          <SafeAreaView style={styles.imagePreviewModal}>
+            <View style={styles.imagePreviewHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  setImagePreviewVisible(false);
+                  setSelectedImageUri(null);
+                }}
+                disabled={isSavingImage}
+                style={styles.previewCancelButton}
+              >
+                <Text style={styles.previewCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <Text style={styles.imagePreviewTitle}>Send Photo</Text>
+              <View style={{ width: 60 }} />
+            </View>
+
+            <View style={styles.previewImageContainer}>
+              {selectedImageUri ? (
+                <Image
+                  source={{ uri: selectedImageUri }}
+                  style={styles.previewImage}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={styles.previewBottomBar}
+            >
+              <View style={styles.previewInputWrapper}>
+                <TextInput
+                  style={styles.previewInput}
+                  placeholder="Add a caption..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={imageCaption}
+                  onChangeText={setImageCaption}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.previewSendButton,
+                  isSavingImage && styles.previewSendButtonDisabled,
+                ]}
+                onPress={handleSendImage}
+                disabled={isSavingImage}
+                activeOpacity={0.8}
+              >
+                {isSavingImage ? (
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                ) : (
+                  <Text style={styles.previewSendButtonText}>Send Photo</Text>
+                )}
+              </TouchableOpacity>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </Modal>
+
+        {/* ── 5. Message Options Context Menu Modal ──────────────────────── */}
         <Modal
           visible={menuModalVisible}
           transparent
@@ -536,7 +790,7 @@ export default function ChatScreen({ conversation, onBack }) {
               <View style={styles.menuHeader}>
                 <Text style={styles.menuHeaderTitle}>Message Options</Text>
                 <Text style={styles.menuPreviewText} numberOfLines={2}>
-                  "{selectedMessage?.text}"
+                  "{selectedMessage?.text || (selectedMessage?.imageUri ? 'Photo' : '')}"
                 </Text>
               </View>
 
@@ -588,7 +842,7 @@ export default function ChatScreen({ conversation, onBack }) {
           </TouchableOpacity>
         </Modal>
 
-        {/* ── 5. Edit Message Modal ─────────────────────────────────────── */}
+        {/* ── 6. Edit Message Modal ─────────────────────────────────────── */}
         <Modal
           visible={editModalVisible}
           transparent
@@ -926,6 +1180,40 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 3,
   },
+  bubbleFailed: {
+    borderWidth: 1.5,
+    borderColor: '#EF4444',
+  },
+
+  // ── Image Attachment Bubble ──
+  bubbleImageContainer: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 6,
+    backgroundColor: '#0F172A',
+  },
+  bubbleImage: {
+    width: 220,
+    height: 160,
+    borderRadius: 12,
+  },
+  imageErrorFallback: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  imageErrorText: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    fontWeight: '500',
+  },
+
   messageText: {
     fontSize: 15,
     lineHeight: 21,
@@ -962,6 +1250,34 @@ const styles = StyleSheet.create({
   },
   timestampOther: {
     color: COLORS.textMuted,
+  },
+
+  // Status Indicators
+  statusIndicatorWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 3,
+  },
+  statusSendingText: {
+    fontSize: 10,
+    color: 'rgba(255, 255, 255, 0.85)',
+  },
+  statusSentText: {
+    fontSize: 10,
+    color: 'rgba(255, 255, 255, 0.95)',
+    fontWeight: '700',
+  },
+  statusFailedText: {
+    fontSize: 10,
+    color: '#FEE2E2',
+    fontWeight: '700',
+  },
+  retryBadge: {
+    backgroundColor: '#DC2626',
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    marginLeft: 4,
   },
 
   // ── Reactions Row Styles ──
@@ -1019,10 +1335,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.card,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
+  },
+  attachButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  attachButtonIcon: {
+    fontSize: 18,
   },
   inputWrapper: {
     flex: 1,
@@ -1033,7 +1363,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginRight: 10,
+    marginRight: 8,
   },
   input: {
     fontSize: 15,
@@ -1058,6 +1388,83 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontWeight: '800',
     marginTop: -2,
+  },
+
+  // ── Image Preview Modal ──
+  imagePreviewModal: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+  },
+  imagePreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+  },
+  previewCancelButton: {
+    padding: 6,
+  },
+  previewCancelText: {
+    fontSize: 15,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  imagePreviewTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: COLORS.white,
+  },
+  previewImageContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  previewBottomBar: {
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  previewInputWrapper: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    height: 42,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  previewInput: {
+    color: COLORS.white,
+    fontSize: 15,
+  },
+  previewSendButton: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 100,
+  },
+  previewSendButtonDisabled: {
+    opacity: 0.7,
+  },
+  previewSendButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
   },
 
   // ── Modal Styles (Shared) ──

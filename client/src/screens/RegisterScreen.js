@@ -77,7 +77,7 @@ function validate(fullName, username, email, password, confirmPassword) {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export default function RegisterScreen({ onGoToLogin }) {
+export default function RegisterScreen({ navigation, onGoToLogin }) {
   const { register } = useAuth();
 
   const [fullName, setFullName] = useState('');
@@ -269,7 +269,13 @@ export default function RegisterScreen({ onGoToLogin }) {
           {/* Link to Login */}
           <TouchableOpacity
             style={styles.secondaryButton}
-            onPress={onGoToLogin}
+            onPress={() => {
+              if (navigation?.navigate) {
+                navigation.navigate('Login');
+              } else if (onGoToLogin) {
+                onGoToLogin();
+              }
+            }}
             activeOpacity={0.7}
           >
             <Text style={styles.secondaryButtonText}>
