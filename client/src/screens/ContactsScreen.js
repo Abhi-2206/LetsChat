@@ -1,38 +1,80 @@
-import React, { useState, useMemo } from 'react';
+/**
+ * ContactsScreen.js — Displays locally registered demo users and contacts.
+ *
+ * Features:
+ *   - Loads available users from AsyncStorage via `getRegisteredContacts`.
+ *   - Prevents users from adding/chatting with themselves.
+ *   - Live search by contact full name or username.
+ *   - Starts conversation on selection.
+ */
+
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   FlatList,
   TouchableOpacity,
-  Alert,
-  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { COLORS } from '../constants/theme';
 import Avatar from '../components/Avatar';
 import SearchBar from '../components/SearchBar';
 import EmptyState from '../components/EmptyState';
-import { SAMPLE_CONTACTS } from '../data/conversations';
+import { getRegisteredContacts } from '../utils/authStorage';
+import { useAuth } from '../context/AuthContext';
 
 export default function ContactsScreen({ onStartChatWith }) {
+  const { user } = useAuth();
+  const [contacts, setContacts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // ─── Load registered demo users on mount & when user changes ───────────────
+  useEffect(() => {
+    let isMounted = true;
+    const fetchContacts = async () => {
+      try {
+        const loadedContacts = await getRegisteredContacts(user?.id);
+        if (isMounted) {
+          // Double-check prevention of current user in contacts list
+          const filtered = loadedContacts.filter(
+            (c) =>
+              c.id !== user?.id &&
+              c.username?.toLowerCase() !== user?.username?.toLowerCase()
+          );
+          setContacts(filtered);
+        }
+      } catch (err) {
+        console.warn('Failed to load registered contacts:', err);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchContacts();
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, user?.username]);
+
+  // ─── Filter by Name or Username ────────────────────────────────────────────
   const filteredContacts = useMemo(() => {
-    return SAMPLE_CONTACTS.filter((c) =>
-      c.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
-    );
-  }, [searchQuery]);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return contacts;
+
+    return contacts.filter((c) => {
+      const nameMatch = c.name?.toLowerCase().includes(q);
+      const usernameMatch = c.username?.toLowerCase().includes(q);
+      return nameMatch || usernameMatch;
+    });
+  }, [contacts, searchQuery]);
 
   const handlePressContact = (contact) => {
     if (onStartChatWith) {
       onStartChatWith(contact);
-    } else {
-      const msg = `Start conversation with ${contact.name}?`;
-      if (Platform.OS === 'web') {
-        window.alert(msg);
-      } else {
-        Alert.alert('MiniChat Contact', msg, [{ text: 'OK' }]);
-      }
     }
   };
 
@@ -43,67 +85,79 @@ export default function ContactsScreen({ onStartChatWith }) {
         <View>
           <Text style={styles.headerTitle}>Contacts</Text>
           <Text style={styles.headerSubtitle}>
-            {SAMPLE_CONTACTS.length} contacts available
+            {contacts.length} registered {contacts.length === 1 ? 'user' : 'users'} available
           </Text>
         </View>
-        <View style={styles.inviteBadge}>
-          <Text style={styles.inviteBadgeText}>+ Invite</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>@{user?.username || 'me'}</Text>
         </View>
       </View>
 
-      {/* Contact Search Bar */}
+      {/* Contact Search Bar (by Name or Username) */}
       <SearchBar
         value={searchQuery}
         onChangeText={setSearchQuery}
         onClear={() => setSearchQuery('')}
-        placeholder="Search contacts..."
+        placeholder="Search by name or @username..."
       />
 
-      {/* Contacts List */}
-      <FlatList
-        data={filteredContacts}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.contactCard}
-            onPress={() => handlePressContact(item)}
-            activeOpacity={0.7}
-          >
-            <Avatar
-              initials={item.avatarInitials}
-              size={48}
-              backgroundColor={item.avatarBg}
-              textColor={item.avatarColor}
-              isOnline={item.isOnline}
-              showStatus={true}
-            />
-
-            <View style={styles.contactInfo}>
-              <Text style={styles.contactName}>{item.name}</Text>
-              <Text style={styles.contactStatus}>{item.status}</Text>
-            </View>
-
+      {/* Contacts List or Loading State */}
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="small" color={COLORS.primary} />
+          <Text style={styles.loadingText}>Loading contacts...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredContacts}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          renderItem={({ item }) => (
             <TouchableOpacity
-              style={styles.chatButton}
+              style={styles.contactCard}
               onPress={() => handlePressContact(item)}
               activeOpacity={0.7}
             >
-              <Text style={styles.chatButtonIcon}>💬</Text>
+              <Avatar
+                initials={item.avatarInitials}
+                size={48}
+                backgroundColor={item.avatarBg}
+                textColor={item.avatarColor}
+                isOnline={item.isOnline}
+                showStatus={true}
+              />
+
+              <View style={styles.contactInfo}>
+                <Text style={styles.contactName}>{item.name}</Text>
+                <Text style={styles.contactUsername}>@{item.username}</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.chatButton}
+                onPress={() => handlePressContact(item)}
+                activeOpacity={0.7}
+                accessibilityLabel={`Chat with ${item.name}`}
+              >
+                <Text style={styles.chatButtonIcon}>💬</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
-          </TouchableOpacity>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            icon="👥"
-            title="No contacts found"
-            description={`No contacts match "${searchQuery}"`}
-            actionLabel="Clear Search"
-            onAction={() => setSearchQuery('')}
-          />
-        }
-      />
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="👥"
+              title="No contacts found"
+              description={
+                searchQuery
+                  ? `No contacts match "${searchQuery}"`
+                  : 'No other registered users found yet.'
+              }
+              actionLabel={searchQuery ? 'Clear Search' : undefined}
+              onAction={searchQuery ? () => setSearchQuery('') : undefined}
+            />
+          }
+        />
+      )}
     </View>
   );
 }
@@ -135,7 +189,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-  inviteBadge: {
+  badge: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -143,10 +197,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.primary,
   },
-  inviteBadgeText: {
+  badgeText: {
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.primaryDark,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 13,
+    color: COLORS.textSecondary,
   },
   listContent: {
     paddingVertical: 12,
@@ -173,14 +238,15 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: 2,
   },
-  contactStatus: {
+  contactUsername: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: COLORS.primary,
+    fontWeight: '600',
   },
   chatButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: COLORS.primaryMuted,
     borderWidth: 1,
     borderColor: COLORS.primaryLight,

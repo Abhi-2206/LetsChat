@@ -1,13 +1,13 @@
 /**
- * LoginScreen.js — MiniChat demo login screen.
+ * LoginScreen.js — MiniChat login screen supporting username and password.
  *
  * Features:
- *   - Email + password inputs
- *   - Basic validation (empty fields, email format)
+ *   - Username (or Email) + password inputs
+ *   - Basic validation (required fields)
  *   - Error banner on failed login
  *   - Loading state during async auth
  *   - Link to Registration screen
- *   - Keyboard-aware scroll so inputs stay visible
+ *   - Restores user session seamlessly
  */
 
 import React, { useState, useRef } from 'react';
@@ -20,31 +20,27 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from '../constants/theme';
 import FormInput from '../components/FormInput';
 import { useAuth } from '../context/AuthContext';
 
-// ─── Validation helpers ───────────────────────────────────────────────────────
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-}
-
-function validate(email, password) {
+function validate(username, password) {
   const errors = {};
-  if (!email.trim()) errors.email = 'Email address is required.';
-  else if (!isValidEmail(email)) errors.email = 'Please enter a valid email address.';
-  if (!password) errors.password = 'Password is required.';
+  if (!username.trim()) {
+    errors.username = 'Username is required.';
+  }
+  if (!password) {
+    errors.password = 'Password is required.';
+  }
   return errors;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
 export default function LoginScreen({ onGoToRegister }) {
   const { login } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [globalError, setGlobalError] = useState('');
@@ -54,24 +50,26 @@ export default function LoginScreen({ onGoToRegister }) {
 
   const handleLogin = async () => {
     setGlobalError('');
-    const errors = validate(email, password);
+    const errors = validate(username, password);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
     setIsSubmitting(true);
-    const result = await login({ email, password });
+    const result = await login({
+      username: username.trim(),
+      password,
+    });
     setIsSubmitting(false);
 
     if (!result.success) {
       setGlobalError(result.error);
     }
-    // On success, AuthContext updates `user` → App.js re-renders into dashboard
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="light" backgroundColor={COLORS.primary} />
 
@@ -104,17 +102,19 @@ export default function LoginScreen({ onGoToRegister }) {
           ) : null}
 
           <FormInput
-            label="Email address"
-            value={email}
+            label="Username or Email"
+            value={username}
             onChangeText={(v) => {
-              setEmail(v);
-              if (fieldErrors.email) setFieldErrors((e) => ({ ...e, email: '' }));
+              setUsername(v);
+              if (fieldErrors.username) {
+                setFieldErrors((e) => ({ ...e, username: '' }));
+              }
               setGlobalError('');
             }}
-            placeholder="you@example.com"
-            keyboardType="email-address"
+            placeholder="alexmorgan"
             autoCapitalize="none"
-            error={fieldErrors.email}
+            autoCorrect={false}
+            error={fieldErrors.username}
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
           />
@@ -124,7 +124,9 @@ export default function LoginScreen({ onGoToRegister }) {
             value={password}
             onChangeText={(v) => {
               setPassword(v);
-              if (fieldErrors.password) setFieldErrors((e) => ({ ...e, password: '' }));
+              if (fieldErrors.password) {
+                setFieldErrors((e) => ({ ...e, password: '' }));
+              }
               setGlobalError('');
             }}
             placeholder="Enter your password"
@@ -137,7 +139,10 @@ export default function LoginScreen({ onGoToRegister }) {
 
           {/* Login button */}
           <TouchableOpacity
-            style={[styles.primaryButton, isSubmitting && styles.primaryButtonDisabled]}
+            style={[
+              styles.primaryButton,
+              isSubmitting && styles.primaryButtonDisabled,
+            ]}
             onPress={handleLogin}
             disabled={isSubmitting}
             activeOpacity={0.85}
@@ -172,7 +177,7 @@ export default function LoginScreen({ onGoToRegister }) {
         {/* Demo tip */}
         <View style={styles.demoTip}>
           <Text style={styles.demoTipText}>
-            🔐 Demo app — register first, then log in with the same credentials.
+            🔐 Demo mode — sign in with your username or register a new one. Default demo: alexmorgan / password123
           </Text>
         </View>
       </ScrollView>

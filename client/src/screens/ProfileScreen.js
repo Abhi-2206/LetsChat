@@ -43,9 +43,9 @@ export default function ProfileScreen({ onBackToChats }) {
   // Active user data with fallback to sample defaults
   const displayName = user?.fullName || CURRENT_USER.name;
   const displayEmail = user?.email || CURRENT_USER.email;
-  const displayHandle = user?.email
-    ? `@${user.email.split('@')[0]}`
-    : CURRENT_USER.handle;
+  const displayUsername =
+    user?.username || user?.email?.split('@')[0] || 'alexmorgan';
+  const displayHandle = `@${displayUsername}`;
   const displayInitials = user?.avatarInitials || CURRENT_USER.avatarInitials;
   const creationDateFormatted = formatCreationDate(
     user?.createdAt || '2026-01-15T10:00:00.000Z'
@@ -54,6 +54,7 @@ export default function ProfileScreen({ onBackToChats }) {
   // ─── Edit Profile State ────────────────────────────────────────────────────
   const [isEditing, setIsEditing] = useState(false);
   const [nameInput, setNameInput] = useState(displayName);
+  const [usernameInput, setUsernameInput] = useState(displayUsername);
   const [emailInput, setEmailInput] = useState(displayEmail);
   const [formErrors, setFormErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
@@ -62,12 +63,14 @@ export default function ProfileScreen({ onBackToChats }) {
   // Sync inputs if user changes in context
   useEffect(() => {
     setNameInput(displayName);
+    setUsernameInput(displayUsername);
     setEmailInput(displayEmail);
-  }, [displayName, displayEmail]);
+  }, [displayName, displayUsername, displayEmail]);
 
   // Open Edit Mode
   const handleOpenEdit = () => {
     setNameInput(displayName);
+    setUsernameInput(displayUsername);
     setEmailInput(displayEmail);
     setFormErrors({});
     setSuccessBanner('');
@@ -77,6 +80,7 @@ export default function ProfileScreen({ onBackToChats }) {
   // Cancel Edit Mode
   const handleCancelEdit = () => {
     setNameInput(displayName);
+    setUsernameInput(displayUsername);
     setEmailInput(displayEmail);
     setFormErrors({});
     setIsEditing(false);
@@ -91,6 +95,13 @@ export default function ProfileScreen({ onBackToChats }) {
       errors.name = 'Full name is required.';
     } else if (nameInput.trim().length < 2) {
       errors.name = 'Full name must be at least 2 characters.';
+    }
+
+    const trimmedUser = usernameInput.trim().toLowerCase();
+    if (!trimmedUser) {
+      errors.username = 'Username is required.';
+    } else if (!/^[a-zA-Z0-9_]{3,20}$/.test(trimmedUser)) {
+      errors.username = 'Username must be 3-20 characters (letters, numbers, underscores).';
     }
 
     if (!emailInput.trim()) {
@@ -109,6 +120,7 @@ export default function ProfileScreen({ onBackToChats }) {
 
     const result = await updateProfile({
       fullName: nameInput.trim(),
+      username: trimmedUser,
       email: emailInput.trim(),
     });
 
@@ -258,6 +270,31 @@ export default function ProfileScreen({ onBackToChats }) {
                 ) : null}
               </View>
 
+              {/* Username Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Username</Text>
+                <TextInput
+                  style={[
+                    styles.textInputField,
+                    formErrors.username && styles.textInputFieldDanger,
+                  ]}
+                  value={usernameInput}
+                  onChangeText={(text) => {
+                    setUsernameInput(text.replace(/\s+/g, ''));
+                    if (formErrors.username) {
+                      setFormErrors((prev) => ({ ...prev, username: '' }));
+                    }
+                  }}
+                  placeholder="Enter your username"
+                  placeholderTextColor={COLORS.textMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                {formErrors.username ? (
+                  <Text style={styles.fieldErrorText}>{formErrors.username}</Text>
+                ) : null}
+              </View>
+
               {/* Email Address Input */}
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Email Address</Text>
@@ -368,8 +405,20 @@ export default function ProfileScreen({ onBackToChats }) {
             <View style={styles.detailContent}>
               <Text style={styles.detailLabel}>User ID</Text>
               <Text style={styles.detailValue}>
-                {user?.id ? user.id.slice(0, 16) : 'user_alex_morgan'}
+                {user?.id || 'user_alex_morgan'}
               </Text>
+            </View>
+          </View>
+
+          <View style={styles.detailDivider} />
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailIconWrapper}>
+              <Text style={styles.detailIcon}>👤</Text>
+            </View>
+            <View style={styles.detailContent}>
+              <Text style={styles.detailLabel}>Username</Text>
+              <Text style={styles.detailValue}>{displayHandle}</Text>
             </View>
           </View>
         </View>

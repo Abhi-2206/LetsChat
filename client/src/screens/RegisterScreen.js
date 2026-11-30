@@ -1,10 +1,10 @@
 /**
- * RegisterScreen.js — MiniChat demo registration screen.
+ * RegisterScreen.js — MiniChat registration screen with unique username support.
  *
  * Features:
- *   - Full name, email, password, confirm password
- *   - Required field + email format + password match validation
- *   - Error banner on failed registration (e.g. duplicate email)
+ *   - Full name, unique username, email, password, confirm password
+ *   - Username format validation (alphanumeric + underscore, 3-20 chars)
+ *   - Duplicate username & email prevention
  *   - Loading state during async auth
  *   - Auto-login after successful registration
  *   - Link back to Login screen
@@ -31,13 +31,28 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-function validate(fullName, email, password, confirmPassword) {
+function isValidUsername(username) {
+  return /^[a-zA-Z0-9_]{3,20}$/.test(username.trim());
+}
+
+function validate(fullName, username, email, password, confirmPassword) {
   const errors = {};
 
   if (!fullName.trim()) {
     errors.fullName = 'Full name is required.';
   } else if (fullName.trim().length < 2) {
     errors.fullName = 'Full name must be at least 2 characters.';
+  }
+
+  const trimmedUsername = username.trim();
+  if (!trimmedUsername) {
+    errors.username = 'Username is required.';
+  } else if (trimmedUsername.length < 3) {
+    errors.username = 'Username must be at least 3 characters.';
+  } else if (trimmedUsername.length > 20) {
+    errors.username = 'Username cannot exceed 20 characters.';
+  } else if (!isValidUsername(trimmedUsername)) {
+    errors.username = 'Use only letters, numbers, and underscores.';
   }
 
   if (!email.trim()) {
@@ -66,6 +81,7 @@ export default function RegisterScreen({ onGoToLogin }) {
   const { register } = useAuth();
 
   const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -73,6 +89,7 @@ export default function RegisterScreen({ onGoToLogin }) {
   const [globalError, setGlobalError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const usernameRef = useRef(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
   const confirmRef = useRef(null);
@@ -86,24 +103,28 @@ export default function RegisterScreen({ onGoToLogin }) {
 
   const handleRegister = async () => {
     setGlobalError('');
-    const errors = validate(fullName, email, password, confirmPassword);
+    const errors = validate(fullName, username, email, password, confirmPassword);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
     setIsSubmitting(true);
-    const result = await register({ fullName, email, password });
+    const result = await register({
+      fullName: fullName.trim(),
+      username: username.trim().toLowerCase(),
+      email: email.trim().toLowerCase(),
+      password,
+    });
     setIsSubmitting(false);
 
     if (!result.success) {
       setGlobalError(result.error);
     }
-    // On success, AuthContext updates `user` → App.js re-renders into dashboard
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="light" backgroundColor={COLORS.primaryDark} />
 
@@ -138,19 +159,41 @@ export default function RegisterScreen({ onGoToLogin }) {
           <FormInput
             label="Full name"
             value={fullName}
-            onChangeText={(v) => { setFullName(v); clearFieldError('fullName'); }}
+            onChangeText={(v) => {
+              setFullName(v);
+              clearFieldError('fullName');
+            }}
             placeholder="Alex Morgan"
             autoCapitalize="words"
             autoCorrect={false}
             error={fieldErrors.fullName}
             returnKeyType="next"
+            onSubmitEditing={() => usernameRef.current?.focus()}
+          />
+
+          <FormInput
+            label="Username"
+            value={username}
+            onChangeText={(v) => {
+              setUsername(v.replace(/\s+/g, ''));
+              clearFieldError('username');
+            }}
+            placeholder="alexmorgan"
+            autoCapitalize="none"
+            autoCorrect={false}
+            error={fieldErrors.username}
+            returnKeyType="next"
             onSubmitEditing={() => emailRef.current?.focus()}
+            inputRef={usernameRef}
           />
 
           <FormInput
             label="Email address"
             value={email}
-            onChangeText={(v) => { setEmail(v); clearFieldError('email'); }}
+            onChangeText={(v) => {
+              setEmail(v);
+              clearFieldError('email');
+            }}
             placeholder="you@example.com"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -163,7 +206,10 @@ export default function RegisterScreen({ onGoToLogin }) {
           <FormInput
             label="Password"
             value={password}
-            onChangeText={(v) => { setPassword(v); clearFieldError('password'); }}
+            onChangeText={(v) => {
+              setPassword(v);
+              clearFieldError('password');
+            }}
             placeholder="At least 6 characters"
             secureTextEntry
             error={fieldErrors.password}
@@ -175,7 +221,10 @@ export default function RegisterScreen({ onGoToLogin }) {
           <FormInput
             label="Confirm password"
             value={confirmPassword}
-            onChangeText={(v) => { setConfirmPassword(v); clearFieldError('confirmPassword'); }}
+            onChangeText={(v) => {
+              setConfirmPassword(v);
+              clearFieldError('confirmPassword');
+            }}
             placeholder="Re-enter your password"
             secureTextEntry
             error={fieldErrors.confirmPassword}
@@ -195,7 +244,10 @@ export default function RegisterScreen({ onGoToLogin }) {
 
           {/* Register button */}
           <TouchableOpacity
-            style={[styles.primaryButton, isSubmitting && styles.primaryButtonDisabled]}
+            style={[
+              styles.primaryButton,
+              isSubmitting && styles.primaryButtonDisabled,
+            ]}
             onPress={handleRegister}
             disabled={isSubmitting}
             activeOpacity={0.85}
@@ -230,7 +282,7 @@ export default function RegisterScreen({ onGoToLogin }) {
         {/* Privacy note */}
         <View style={styles.privacyNote}>
           <Text style={styles.privacyNoteText}>
-            🔐 Your credentials are stored locally on this device only. No data is sent to any server.
+            🔐 User credentials & profiles are stored locally using AsyncStorage.
           </Text>
         </View>
       </ScrollView>
@@ -252,27 +304,27 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
     paddingTop: 52,
-    paddingBottom: 28,
+    paddingBottom: 24,
     paddingHorizontal: 24,
   },
   heroIconRing: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.35)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
-  heroIcon: { fontSize: 32 },
+  heroIcon: { fontSize: 30 },
   heroTitle: {
     fontSize: 28,
     fontWeight: '800',
     color: COLORS.white,
     letterSpacing: -0.6,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   heroSubtitle: {
     fontSize: 14,
@@ -289,13 +341,13 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 24,
     flex: 1,
-    minHeight: 520,
+    minHeight: 560,
   },
   cardTitle: {
     fontSize: 20,
     fontWeight: '800',
     color: COLORS.text,
-    marginBottom: 20,
+    marginBottom: 18,
     letterSpacing: -0.4,
   },
 
@@ -360,7 +412,7 @@ const styles = StyleSheet.create({
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 20,
+    marginVertical: 18,
     gap: 10,
   },
   dividerLine: {

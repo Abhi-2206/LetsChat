@@ -28,6 +28,7 @@ export default function DashboardScreen({ onNavigateToTab, onSelectConversation 
     return {
       ...CURRENT_USER,
       name: user.fullName || CURRENT_USER.name,
+      username: user.username || 'alexmorgan',
       avatarInitials: user.avatarInitials || CURRENT_USER.avatarInitials,
       email: user.email || CURRENT_USER.email,
     };

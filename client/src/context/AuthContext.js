@@ -1,5 +1,5 @@
 /**
- * AuthContext.js — Global authentication state for MiniChat.
+ * AuthContext.js — Global authentication and user identity state for MiniChat.
  *
  * Provides: { user, isLoading, login, register, logout, updateProfile }
  * Wrap <App /> with <AuthProvider> to make auth available everywhere.
@@ -29,21 +29,27 @@ export function AuthProvider({ children }) {
     })();
   }, []);
 
-  const login = async ({ email, password }) => {
-    const result = await loginUser({ email, password });
+  const login = async ({ username, email, password }) => {
+    const identifier = username || email;
+    const result = await loginUser({ username: identifier, password });
     if (result.success) setUser(result.user);
     return result;
   };
 
-  const register = async ({ fullName, email, password }) => {
-    const result = await registerUser({ fullName, email, password });
+  const register = async ({ fullName, username, email, password }) => {
+    const result = await registerUser({ fullName, username, email, password });
     if (result.success) setUser(result.user);
     return result;
   };
 
-  const updateProfile = async ({ fullName, email }) => {
+  const updateProfile = async ({ fullName, username, email }) => {
     if (!user) return { success: false, error: 'No active user session' };
-    const result = await updateUserProfile({ id: user.id, fullName, email });
+    const result = await updateUserProfile({
+      id: user.id,
+      fullName,
+      username: username || user.username,
+      email,
+    });
     if (result.success) {
       setUser(result.user);
     }

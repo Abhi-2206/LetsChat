@@ -112,16 +112,22 @@ export function ChatProvider({ children }) {
   // ─── 5. Find or create conversation for contact ───────────────────────────
   const getOrCreateConversation = async (contact) => {
     const existing = conversations.find(
-      (c) => c.name.toLowerCase() === contact.name.toLowerCase()
+      (c) =>
+        (contact.id && c.contactId === contact.id) ||
+        (contact.username &&
+          c.username?.toLowerCase() === contact.username?.toLowerCase()) ||
+        c.name.toLowerCase() === contact.name.toLowerCase()
     );
     if (existing) return existing;
 
     const newConv = {
-      id: `conv_${Date.now()}`,
+      id: `conv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      contactId: contact.id,
+      username: contact.username,
       name: contact.name,
       avatarInitials: contact.avatarInitials,
-      avatarBg: contact.avatarBg,
-      avatarColor: contact.avatarColor,
+      avatarBg: contact.avatarBg || '#DBEAFE',
+      avatarColor: contact.avatarColor || '#1D4ED8',
       lastMessage: 'Tap to start chatting',
       timestamp: 'Just now',
       unreadCount: 0,
