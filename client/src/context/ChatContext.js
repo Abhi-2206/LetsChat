@@ -1,19 +1,26 @@
 /**
- * ChatContext.js — State management for conversations and messages.
+ * ChatContext.js — Global State management for conversations and messages.
  *
- * Keeps conversations separate for each contact and maintains state
- * across navigation. Saves to AsyncStorage with demo fallback.
+ * Uses the reusable `messageStorage` utility for AsyncStorage persistence.
+ * Guarantees:
+ *  - Separate message histories per contact.
+ *  - Messages loaded from AsyncStorage on launch & persisted on send.
+ *  - Chronological message ordering.
+ *  - Chat list latest message & timestamp updated automatically.
+ *  - Safe fallback on empty conversations & storage errors.
  */
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   SAMPLE_CONVERSATIONS,
   INITIAL_MESSAGES_BY_CONVERSATION,
 } from '../data/conversations';
-
-const CONVERSATIONS_STORAGE_KEY = 'minichat_conversations_v1';
-const MESSAGES_STORAGE_KEY = 'minichat_messages_v1';
+import {
+  loadConversationsFromStorage,
+  saveConversationsToStorage,
+  loadMessagesFromStorage,
+  appendMessageAndSave,
+} from '../utils/messageStorage';
 
 const ChatContext = createContext(null);
 
@@ -24,117 +31,86 @@ export function ChatProvider({ children }) {
   );
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // ─── 1. Load persisted conversations and messages on mount ─────────────────
+  // ─── 1. Load persisted data from AsyncStorage on app launch ────────────────
   useEffect(() => {
+    let isMounted = true;
     (async () => {
       try {
-        const storedConvs = await AsyncStorage.getItem(CONVERSATIONS_STORAGE_KEY);
-        const storedMsgs = await AsyncStorage.getItem(MESSAGES_STORAGE_KEY);
+        const [storedConvs, storedMsgs] = await Promise.all([
+          loadConversationsFromStorage(),
+          loadMessagesFromStorage(),
+        ]);
 
-        if (storedConvs) {
-          setConversations(JSON.parse(storedConvs));
+        if (isMounted) {
+          if (storedConvs && Array.isArray(storedConvs)) {
+            setConversations(storedConvs);
+          }
+          if (storedMsgs && typeof storedMsgs === 'object') {
+            setMessagesByConversation(storedMsgs);
+          }
         }
-        if (storedMsgs) {
-          setMessagesByConversation(JSON.parse(storedMsgs));
-        }
-      } catch (err) {
-        console.warn('Failed to load chat history from storage:', err);
+      } catch (error) {
+        console.warn('[ChatContext] Error loading initial chat data:', error);
       } finally {
-        setIsLoaded(true);
+        if (isMounted) {
+          setIsLoaded(true);
+        }
       }
     })();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // ─── Helper to persist state to AsyncStorage ──────────────────────────────
-  const persistState = async (newConvs, newMsgs) => {
-    try {
-      if (newConvs) {
-        await AsyncStorage.setItem(
-          CONVERSATIONS_STORAGE_KEY,
-          JSON.stringify(newConvs)
-        );
-      }
-      if (newMsgs) {
-        await AsyncStorage.setItem(
-          MESSAGES_STORAGE_KEY,
-          JSON.stringify(newMsgs)
-        );
-      }
-    } catch (err) {
-      console.warn('Failed to persist chat state:', err);
-    }
-  };
-
   // ─── 2. Get messages for a specific conversation ──────────────────────────
-  const getMessages = (conversationId) => {
-    return messagesByConversation[conversationId] || [];
-  };
+  const getMessages = useCallback(
+    (conversationId) => {
+      if (!conversationId) return [];
+      return messagesByConversation[conversationId] || [];
+    },
+    [messagesByConversation]
+  );
 
-  // ─── 3. Send a message in a conversation ──────────────────────────────────
-  const sendMessage = (conversationId, text) => {
+  // ─── 3. Send and persist a new message ────────────────────────────────────
+  const sendMessage = async (conversationId, text, senderId = 'me') => {
     if (!text || !text.trim()) return null;
 
-    const trimmed = text.trim();
-    const now = new Date();
-    const timeFormatted = now.toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-
-    const newMsg = {
-      id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    // Immediately call reusable storage utility to append and persist
+    const result = await appendMessageAndSave({
       conversationId,
-      text: trimmed,
-      senderId: 'me',
-      timestamp: timeFormatted,
-      createdAt: now.getTime(),
-    };
-
-    // Update messages
-    const currentMsgs = messagesByConversation[conversationId] || [];
-    const updatedMsgs = [...currentMsgs, newMsg];
-    const newMessagesMap = {
-      ...messagesByConversation,
-      [conversationId]: updatedMsgs,
-    };
-    setMessagesByConversation(newMessagesMap);
-
-    // Update conversation last message and timestamp in list
-    const updatedConvs = conversations.map((conv) => {
-      if (conv.id === conversationId) {
-        return {
-          ...conv,
-          lastMessage: trimmed,
-          timestamp: timeFormatted,
-        };
-      }
-      return conv;
+      messageData: { text, senderId },
+      currentMessagesMap: messagesByConversation,
+      currentConversations: conversations,
     });
-    setConversations(updatedConvs);
 
-    persistState(updatedConvs, newMessagesMap);
-    return newMsg;
+    if (result) {
+      setMessagesByConversation(result.updatedMessagesMap);
+      setConversations(result.updatedConversations);
+      return result.newMessage;
+    }
+    return null;
   };
 
-  // ─── 4. Mark conversation unread count as read ─────────────────────────────
-  const markAsRead = (conversationId) => {
-    let changed = false;
+  // ─── 4. Mark conversation as read ─────────────────────────────────────────
+  const markAsRead = async (conversationId) => {
+    let hasChanged = false;
     const updatedConvs = conversations.map((conv) => {
       if (conv.id === conversationId && conv.unreadCount > 0) {
-        changed = true;
+        hasChanged = true;
         return { ...conv, unreadCount: 0 };
       }
       return conv;
     });
 
-    if (changed) {
+    if (hasChanged) {
       setConversations(updatedConvs);
-      persistState(updatedConvs, null);
+      await saveConversationsToStorage(updatedConvs);
     }
   };
 
   // ─── 5. Find or create conversation for contact ───────────────────────────
-  const getOrCreateConversation = (contact) => {
+  const getOrCreateConversation = async (contact) => {
     const existing = conversations.find(
       (c) => c.name.toLowerCase() === contact.name.toLowerCase()
     );
@@ -155,7 +131,7 @@ export function ChatProvider({ children }) {
 
     const updated = [newConv, ...conversations];
     setConversations(updated);
-    persistState(updated, null);
+    await saveConversationsToStorage(updated);
     return newConv;
   };
 

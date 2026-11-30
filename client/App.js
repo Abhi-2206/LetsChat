@@ -106,8 +106,8 @@ function AppNavigator() {
       case 'contacts':
         return (
           <ContactsScreen
-            onStartChatWith={(contact) => {
-              const conv = getOrCreateConversation(contact);
+            onStartChatWith={async (contact) => {
+              const conv = await getOrCreateConversation(contact);
               setSelectedConversation(conv);
             }}
           />
