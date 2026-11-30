@@ -41,12 +41,11 @@ export default function ChatScreen({ conversation, onBack }) {
     }
   }, [messages.length]);
 
-  const handleSend = async () => {
+  const handleSend = () => {
     if (!inputText.trim()) return;
 
-    const textToSend = inputText.trim();
+    sendMessage(conversationId, inputText);
     setInputText('');
-    await sendMessage(conversationId, textToSend);
 
     setTimeout(() => {
       flatListRef.current?.scrollToEnd({ animated: true });
