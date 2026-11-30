@@ -10,9 +10,11 @@
       "backgroundColor": "#2563EB"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.abhigyan2206.minichat"
     },
     "android": {
+      "package": "com.abhigyan2206.minichat",
       "adaptiveIcon": {
         "backgroundColor": "#2563EB",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -22,6 +24,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e3eef3c8-7be8-4ef6-b975-f8e2ccc4fbc4"
+      }
+    },
+    "owner": "abhigyan2206"
   }
 }
