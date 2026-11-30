@@ -17,9 +17,11 @@ import EmptyState from '../components/EmptyState';
 import Avatar from '../components/Avatar';
 import { SAMPLE_CONVERSATIONS, CURRENT_USER } from '../data/conversations';
 import { useAuth } from '../context/AuthContext';
+import { useChat } from '../context/ChatContext';
 
-export default function DashboardScreen({ onNavigateToTab }) {
+export default function DashboardScreen({ onNavigateToTab, onSelectConversation }) {
   const { user } = useAuth();
+  const { conversations } = useChat();
 
   const activeUser = useMemo(() => {
     if (!user) return CURRENT_USER;
@@ -33,7 +35,6 @@ export default function DashboardScreen({ onNavigateToTab }) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'unread' | 'online'
-  const [conversations, setConversations] = useState(SAMPLE_CONVERSATIONS);
 
   // Online contacts for quick story/active bar
   const onlineUsers = useMemo(() => {
@@ -61,13 +62,8 @@ export default function DashboardScreen({ onNavigateToTab }) {
   }, [conversations]);
 
   const handleSelectConversation = (conv) => {
-    const alertTitle = `Chat with ${conv.name}`;
-    const alertMessage = `Status: ${conv.isOnline ? 'Online' : conv.lastSeen}\nLast: "${conv.lastMessage}"`;
-
-    if (Platform.OS === 'web') {
-      window.alert(`${alertTitle}\n\n${alertMessage}`);
-    } else {
-      Alert.alert(alertTitle, alertMessage, [{ text: 'OK' }]);
+    if (onSelectConversation) {
+      onSelectConversation(conv);
     }
   };
 

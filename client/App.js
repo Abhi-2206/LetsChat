@@ -4,7 +4,7 @@
  * Auth flow:
  *   isLoading  → SplashScreen (restoring session from AsyncStorage)
  *   user=null  → LoginScreen / RegisterScreen
- *   user≠null  → Full chat dashboard (Chats | Contacts | Profile)
+ *   user≠null  → Full chat dashboard (Chats | Contacts | Profile) with ChatScreen
  */
 
 import React, { useState } from 'react';
@@ -21,6 +21,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { COLORS } from './src/constants/theme';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { ChatProvider, useChat } from './src/context/ChatContext';
 
 // Auth screens
 import LoginScreen from './src/screens/LoginScreen';
@@ -30,9 +31,8 @@ import RegisterScreen from './src/screens/RegisterScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import ChatScreen from './src/screens/ChatScreen';
 import BottomNav from './src/components/BottomNav';
-
-import { SAMPLE_CONVERSATIONS } from './src/data/conversations';
 
 // ─── Splash / loading state ──────────────────────────────────────────────────
 function SplashScreen() {
@@ -87,18 +87,29 @@ function AuthNavigator() {
 // ─── Main app navigator (after login) ───────────────────────────────────────
 function AppNavigator() {
   const [activeTab, setActiveTab] = useState('chats');
+  const [selectedConversation, setSelectedConversation] = useState(null);
 
-  const totalUnread = SAMPLE_CONVERSATIONS.reduce(
-    (acc, curr) => acc + (curr.unreadCount || 0),
-    0
-  );
+  const { totalUnread, getOrCreateConversation } = useChat();
+
+  // If a conversation is selected, display the individual Chat Screen
+  if (selectedConversation) {
+    return (
+      <ChatScreen
+        conversation={selectedConversation}
+        onBack={() => setSelectedConversation(null)}
+      />
+    );
+  }
 
   const renderContent = () => {
     switch (activeTab) {
       case 'contacts':
         return (
           <ContactsScreen
-            onStartChatWith={() => setActiveTab('chats')}
+            onStartChatWith={(contact) => {
+              const conv = getOrCreateConversation(contact);
+              setSelectedConversation(conv);
+            }}
           />
         );
       case 'profile':
@@ -109,7 +120,12 @@ function AppNavigator() {
         );
       case 'chats':
       default:
-        return <DashboardScreen onNavigateToTab={setActiveTab} />;
+        return (
+          <DashboardScreen
+            onNavigateToTab={setActiveTab}
+            onSelectConversation={(conv) => setSelectedConversation(conv)}
+          />
+        );
     }
   };
 
@@ -130,13 +146,22 @@ const appStyles = StyleSheet.create({
   mainContent: { flex: 1 },
 });
 
+// ─── Authenticated Wrapper with ChatProvider ────────────────────────────────
+function AuthenticatedApp() {
+  return (
+    <ChatProvider>
+      <AppNavigator />
+    </ChatProvider>
+  );
+}
+
 // ─── Root — reads auth state and routes accordingly ──────────────────────────
 function RootNavigator() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) return <SplashScreen />;
   if (!user)     return <AuthNavigator />;
-  return         <AppNavigator />;
+  return         <AuthenticatedApp />;
 }
 
 // ─── App entry point — wraps everything in AuthProvider ──────────────────────
@@ -154,7 +179,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.primary,          // visible behind the splash
+    backgroundColor: COLORS.primary,
     paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
   },
 });
