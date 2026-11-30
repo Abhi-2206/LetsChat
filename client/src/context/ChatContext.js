@@ -20,6 +20,8 @@ import {
   saveConversationsToStorage,
   loadMessagesFromStorage,
   appendMessageAndSave,
+  editMessageAndSave,
+  deleteMessageAndSave,
 } from '../utils/messageStorage';
 
 const ChatContext = createContext(null);
@@ -92,7 +94,44 @@ export function ChatProvider({ children }) {
     return null;
   };
 
-  // ─── 4. Mark conversation as read ─────────────────────────────────────────
+  // ─── 4. Edit an existing sent message ────────────────────────────────────
+  const editMessage = async (conversationId, messageId, newText) => {
+    if (!newText || !newText.trim()) return null;
+
+    const result = await editMessageAndSave({
+      conversationId,
+      messageId,
+      newText,
+      currentMessagesMap: messagesByConversation,
+      currentConversations: conversations,
+    });
+
+    if (result) {
+      setMessagesByConversation(result.updatedMessagesMap);
+      setConversations(result.updatedConversations);
+      return result.updatedMessage;
+    }
+    return null;
+  };
+
+  // ─── 5. Delete an existing sent message ──────────────────────────────────
+  const deleteMessage = async (conversationId, messageId) => {
+    const result = await deleteMessageAndSave({
+      conversationId,
+      messageId,
+      currentMessagesMap: messagesByConversation,
+      currentConversations: conversations,
+    });
+
+    if (result) {
+      setMessagesByConversation(result.updatedMessagesMap);
+      setConversations(result.updatedConversations);
+      return true;
+    }
+    return false;
+  };
+
+  // ─── 6. Mark conversation as read ─────────────────────────────────────────
   const markAsRead = async (conversationId) => {
     let hasChanged = false;
     const updatedConvs = conversations.map((conv) => {
@@ -153,6 +192,8 @@ export function ChatProvider({ children }) {
         isLoaded,
         getMessages,
         sendMessage,
+        editMessage,
+        deleteMessage,
         markAsRead,
         getOrCreateConversation,
         totalUnread,
